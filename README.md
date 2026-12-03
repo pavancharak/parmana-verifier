@@ -43,9 +43,11 @@ The exit code is `1`, and the output lists the failed checks. The test vectors a
 On Windows PowerShell, run the same two commands with Windows paths. Use Node 24 or later:
 
 ```powershell
-node bin\parmana-verify.mjs test\vectors\parmana-core-generated\v3-hybrid-record.json test\vectors\parmana-core-generated\trust-v3-hybrid.json
-node bin\parmana-verify.mjs test\vectors\parmana-core-generated\v3-hybrid-record-tampered.json test\vectors\parmana-core-generated\trust-v3-hybrid.json
+node bin\parmana-verify.mjs test\vectors\parmana-core-generated\v3-hybrid-record.json test\vectors\parmana-core-generated\trust-v3-hybrid.json --unsigned-trust
+node bin\parmana-verify.mjs test\vectors\parmana-core-generated\v3-hybrid-record-tampered.json test\vectors\parmana-core-generated\trust-v3-hybrid.json --unsigned-trust
 ```
+
+The vector trust file is unsigned, so these commands pass `--unsigned-trust`. For real records, sign the trust file and pass `--trust-anchor` (see [Trust file signing](#trust-file-signing)).
 
 The first prints the valid result above and exits with `0`. The second prints `"valid":false` and exits with `1`.
 

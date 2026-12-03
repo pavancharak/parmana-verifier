@@ -2,6 +2,8 @@
 
 > Note (2026-11-21): this review scope describes parmana-verifier 0.3.0. The verifier has since changed under decision D24: it accepts schema version 3 only, a single whole-record `signatures` array (one entry in single mode, two in hybrid), and no legacy `signature` field or trust-file flags. Points 2 and 3 below describe the earlier design and no longer apply as written. The reviewer should review the current code in `src/verify.mjs`.
 
+> Note (2026-12-03): two further changes under decision D30. (a) The trust file must be signed: `<trust>.sig` is a detached Ed25519 signature checked against the `--trust-anchor` key given on the command line (`src/trust-signature.mjs`). `--unsigned-trust` is an explicit opt-out. (b) A downgrade guard: every non-compromised key whose window covers `createdAt` must have signed the record (`src/verify.mjs`, `missingRequiredSigners`). Point 4 below is extended by (b), and the trust file's integrity is now covered by (a).
+
 
 This document is for an external reviewer. It lists what the verifier is meant to do, what to examine, and how to run it. The verifier is an offline checker for Parmana Execution Trust Records. It does not sign, send, or call any service.
 
