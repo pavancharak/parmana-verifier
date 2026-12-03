@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Breaking (decision D30): downgrade guard.** Every trusted key that is valid at a record's `createdAt` (not compromised, inside its window) must have signed the record. A record without that signature is refused, even when its other entries verify. Before this change, a key with an open or covering window could be left unsigned. Check each trust file: set each key's `validFrom` to its first use, and `validUntil` to its retirement, so that only the keys in use at a record's creation are required. The Node and Python verifiers apply the same rule, checked against the shared vectors in `test/vectors/downgrade-guard/`.
 - **Breaking (decision D28): records must name their hash.** A schema version 3 record must carry `hashAlgorithm` set to `sha256`, which the signatures cover. A record with a missing or different value is refused, before the hash is checked. Records made before this change must be re-issued by parmana-core.
 - Test vectors now carry `hashAlgorithm`. `test/hash-algorithm.test.mjs` pins the refusal in Node, and `python/tests/test_verifier.py` pins it in Python.
 

@@ -127,6 +127,8 @@ A key is used only if all of these hold:
 
 A compromised key is rejected whatever the timestamp, so signatures it made stay void.
 
+**Downgrade guard (decision D30).** Every trusted key that is valid at the record's `createdAt` (not compromised, and inside its window) must have signed the record. A record without that signature is refused, so an entry cannot be removed to pass with an older key alone. See [FORMAT.md](docs/FORMAT.md#downgrade-guard-decision-d30).
+
 ### Signatures and the cutover
 
 The verifier accepts only schema version 3 (decision D24). Any other `schemaVersion`, or none, is refused before any signature is read. Schema version 2 and the legacy top-level `signature` are no longer accepted.

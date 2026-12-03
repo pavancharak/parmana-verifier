@@ -94,6 +94,14 @@ The `signatures` array must satisfy these rules:
 
 With a cutover (`hybridRequiredFrom`), a record created at or after the instant must have two entries. The cutover instant is inclusive. A record created before it may have one valid entry.
 
+## Downgrade guard (decision D30)
+
+The `signatures` array is not itself covered by the signatures, so an entry could be removed without breaking the others. To prevent that, every key in the trust file that was **valid at the record's `createdAt`** must have signed the record. A key is valid at `createdAt` when it is not marked `compromised` and `createdAt` is inside its window (`validFrom` inclusive, `validUntil` exclusive). A record without the signature of such a key is refused, whatever the other entries say.
+
+A compromised key is not required to sign. Its signatures are refused anyway.
+
+Consequence for trust files: a key that was not yet in use at a record's creation must have a `validFrom` no earlier than its first use. Otherwise every record created since then needs its signature. See `OPERATING-MODES.md`, "Retiring an algorithm".
+
 Any failure makes the record invalid.
 
 ## Algorithms
