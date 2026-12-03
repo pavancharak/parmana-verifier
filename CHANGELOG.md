@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- **Breaking (decision D30): the trust file must be signed.** `parmana-verify` requires `--trust-anchor <public-key.pem>` and a detached Ed25519 signature in `<trust.json>.sig` over the file's exact bytes. A missing or invalid signature, or a non-Ed25519 anchor, exits `2`. `--unsigned-trust` is the explicit opt-out for local tests; it warns and reports `trustSigned: false`. The Node and Python CLIs behave the same way. The library API is unchanged: `parseTrustPolicy` does not check a signature, so a caller that loads trust files itself must check them with `verifyTrustFileSignature` (Node) or `verify_trust_file_signature` (Python).
+- **Breaking (decision D30): downgrade guard.** Every trusted key that is valid at a record's `createdAt` (not compromised, inside its window) must have signed the record. A record without that signature is refused, even when its other entries verify. Before this change, a key with an open or covering window could be left unsigned. Check each trust file: set each key's `validFrom` to its first use, and `validUntil` to its retirement, so that only the keys in use at a record's creation are required. The Node and Python verifiers apply the same rule, checked against the shared vectors in `test/vectors/downgrade-guard/`.
+- **Breaking (decision D28): records must name their hash.** A schema version 3 record must carry `hashAlgorithm` set to `sha256`, which the signatures cover. A record with a missing or different value is refused, before the hash is checked. Records made before this change must be re-issued by parmana-core.
+- Test vectors now carry `hashAlgorithm`. `test/hash-algorithm.test.mjs` pins the refusal in Node, and `python/tests/test_verifier.py` pins it in Python.
+
 ## [5.0.0] - 2026-11-21
 
 - **Breaking (decision D24): schema version 3 only.** Both verifiers accept only `schemaVersion` 3. Records with `schemaVersion` 2, or with none, are refused before any signature is read. The legacy top-level `signature` field is no longer read, and the `value` name of a signature entry is no longer accepted. No customer or vendor received an earlier record, so there is no migration path.

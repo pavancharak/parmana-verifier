@@ -32,7 +32,7 @@ function verify(record, trust) {
   counter += 1;
   writeFileSync(recordPath, JSON.stringify(record));
   writeFileSync(trustPath, JSON.stringify(trust));
-  const run = spawnSync(process.execPath, [cli, recordPath, trustPath], { encoding: "utf8" });
+  const run = spawnSync(process.execPath, [cli, recordPath, trustPath, "--unsigned-trust"], { encoding: "utf8" });
   // A usage or read error (exit 2) prints nothing on stdout; its reason is on stderr.
   return { result: run.stdout ? JSON.parse(run.stdout) : null, exitCode: run.status, stderr: run.stderr };
 }

@@ -15,7 +15,7 @@ const scratch = mkdtempSync(join(tmpdir(), "parmana-quickstart-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 function run(recordPath) {
-  const proc = spawnSync(process.execPath, [cli, recordPath, join(fixtures, "trust-v3-single.json")], { encoding: "utf8" });
+  const proc = spawnSync(process.execPath, [cli, recordPath, join(fixtures, "trust-v3-single.json"), "--unsigned-trust"], { encoding: "utf8" });
   return { exitCode: proc.status, result: JSON.parse(proc.stdout) };
 }
 

@@ -121,6 +121,17 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
     );
   }
 
+  // Downgrade guard (decision D30). Every trusted key that was valid at createdAt must have signed the
+  // record. The signatures array is not covered by the signatures, so an entry could otherwise be removed.
+  if (signaturesValid) {
+    for (const keyId of missingRequiredSigners(record.signatures, context)) {
+      errors.push(
+        `keyId "${keyId}" was valid when the record was created but did not sign it (downgrade guard, decision D30).`,
+      );
+      signaturesValid = false;
+    }
+  }
+
   // From the cutover on, both entries are required (ADR-0016).
   const cutoverGiven = options.hybridRequiredFrom !== undefined && options.hybridRequiredFrom !== null;
 
@@ -252,6 +263,25 @@ function verifyEntry(entry, message, context, errors) {
   }
 
   return true;
+}
+
+// The keyIds that were required to sign: trusted, not compromised, inside their window at createdAt, and
+// not among the entries. A record is refused when any is missing.
+function missingRequiredSigners(entries, context) {
+  const signed = new Set(entries.map((entry) => entry.keyId));
+  const missing = [];
+
+  for (const [keyId, trusted] of context.trustKeys) {
+    if (trusted.compromised) {
+      continue;
+    }
+
+    if (withinValidityWindow(trusted, context.createdAt) && !signed.has(keyId)) {
+      missing.push(keyId);
+    }
+  }
+
+  return missing;
 }
 
 function withinValidityWindow(trusted, createdAt) {

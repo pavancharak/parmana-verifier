@@ -2,7 +2,7 @@
 
 The verifier reads its policy from the trust file, never from environment variables. A policy is fixed and reviewable, and a change to it shows up in review. This page says which policy to use for each state of a parmana-core deployment, and how to move between them.
 
-Every record is schema version 3 (decision D24). The only policy choices are whether one signature is enough, and from when two are required. The tests for both are in `test/operating-modes.test.mjs` and `test/whole-record.test.mjs`.
+Every record is schema version 3 (decision D24) and names its hash as `sha256` (decision D28). The only policy choices are whether one signature is enough, and from when two are required. The tests for both are in `test/operating-modes.test.mjs` and `test/whole-record.test.mjs`.
 
 ## The two policies
 
@@ -25,7 +25,19 @@ A record is valid when its hash matches and its one signature verifies over the 
 }
 ```
 
-A record created at or after the cutover must carry both signatures (Ed25519 and ML-DSA-65). A record created before it is accepted with one valid signature, so single-mode records from before the switch keep verifying.
+A record created at or after the cutover must carry both signatures (Ed25519 and ML-DSA-65). A record created before it is accepted with one valid signature, so single-mode records from before the switch keep verifying. That holds only if the ML-DSA key was not valid before the switch; see the downgrade guard below.
+
+## Retiring an algorithm
+
+A trust file can keep an old key so that records signed under it keep verifying, and stop trusting it from a dated instant. Each key has a window: `validFrom` (inclusive) and `validUntil` (exclusive, or omitted for no end).
+
+- **Retire a key:** set its `validUntil` to the retirement instant. Records created at or after it are refused under that key. Records before it keep verifying.
+- **Introduce a key:** set its `validFrom` to the instant it is first used to sign, not earlier.
+- **Compromise:** set `compromised: true`. Its signatures are refused for every record.
+
+The downgrade guard (FORMAT.md, "Downgrade guard") applies to every key valid at a record's `createdAt`. So while a key is in its window, every record it covers needs that key's signature as well. If a key is listed with an open window from an earlier date and signs nothing, every later record of the other algorithm is refused. Set the windows to the real period of use.
+
+**Trust file signing:** the trust file is trusted only with a detached Ed25519 signature (`trust.json.sig`) that verifies against the anchor given with `--trust-anchor`. See the README, "Trust file signing". The anchor is supplied on the command line, not from the trust file, so the file alone cannot change which keys are trusted.
 
 ## Removed flags
 

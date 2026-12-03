@@ -1,8 +1,11 @@
 # Remaining work
 
-Status as of 2026-11-15.
+Status as of 2026-12-03.
 
 ## Done
+
+- **Signed trust file (decision D30, 2026-12-03).** `parmana-verify` requires a detached Ed25519 signature (`<trust>.sig`) that verifies against `--trust-anchor`. `--unsigned-trust` is an explicit opt-out for local tests. Source: `src/trust-signature.mjs` and `python/parmana_verifier/trust_signature.py`. Tests: `test/trust-signature.test.mjs`, `python/tests/test_trust_signature.py`.
+- **Downgrade guard (decision D30, 2026-12-03).** Every trusted key valid at a record's `createdAt` must have signed the record. Checked by the shared vectors in `test/vectors/downgrade-guard/`, in both verifiers. Source: `src/verify.mjs` and `python/parmana_verifier/verify.py`.
 
 - **Strict timestamps (VF-001).** The Node verifier now parses timestamps strictly, as the Python verifier does. A timestamp must carry `Z` or a `±hh:mm` offset, and impossible dates are rejected. Merged in PR #32 (`80498b9`). Source: `src/timestamp.mjs`, with tests in `test/timestamp.test.mjs`.
 - **ML-DSA-65 checks.** Merged in PR #31. Issue #28 is done.

@@ -58,7 +58,7 @@ function runNodeCli(spec, index) {
   const trustPath = join(scratch, `case-${index}-trust.json`);
   writeFileSync(recordPath, JSON.stringify(record));
   writeFileSync(trustPath, JSON.stringify(trust));
-  const proc = spawnSync(process.execPath, [cli, recordPath, trustPath], { encoding: "utf8" });
+  const proc = spawnSync(process.execPath, [cli, recordPath, trustPath, "--unsigned-trust"], { encoding: "utf8" });
   return { exitCode: proc.status, result: JSON.parse(proc.stdout) };
 }
 

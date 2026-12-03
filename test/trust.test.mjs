@@ -123,5 +123,5 @@ test("CLI exits 2 for a malformed trust file", () => {
   const trust = join(dir, "trust.json");
   writeFileSync(proof, JSON.stringify(makeRecord({}, key)));
   writeFileSync(trust, JSON.stringify({ keys: [{ keyId: "test-key", algorithm: "ed25519" }] }));
-  assert.equal(runCli([proof, trust]).status, 2);
+  assert.equal(runCli([proof, trust, "--unsigned-trust"]).status, 2);
 });

@@ -118,6 +118,15 @@ def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None)
     else:
         signatures_valid = _verify_envelope(record["signatures"], hybrid_message(record), context, errors)
 
+    # Downgrade guard (decision D30). Every trusted key that was valid at createdAt must have signed the
+    # record. The signatures array is not covered by the signatures, so an entry could otherwise be removed.
+    if signatures_valid:
+        for key_id in _missing_required_signers(record["signatures"], context):
+            errors.append(
+                f'keyId "{key_id}" was valid when the record was created but did not sign it (downgrade guard, decision D30).'
+            )
+            signatures_valid = False
+
     # From the cutover on, both entries are required (ADR-0016).
     if (
         hybrid_required_from is not None
@@ -231,6 +240,22 @@ def _verify_entry(entry, message, context, errors):
         return False
 
     return True
+
+
+def _missing_required_signers(entries, context):
+    """The key IDs that were required to sign: trusted, not compromised, inside their window at createdAt,
+    and not among the entries. A record is refused when any is missing (decision D30)."""
+    signed = {entry["keyId"] for entry in entries}
+    missing = []
+
+    for key_id, trusted in context.trust_keys.items():
+        if trusted.compromised:
+            continue
+
+        if _within_validity_window(trusted, context.created_at) and key_id not in signed:
+            missing.append(key_id)
+
+    return missing
 
 
 def _within_validity_window(trusted, created_at):

@@ -63,7 +63,7 @@ def run_python(record, trust, tmp_path, label):
     record_path, trust_path = write_inputs(record, trust, tmp_path, label)
     env = dict(os.environ, PYTHONPATH=str(PYTHON_DIR))
     proc = subprocess.run(
-        [sys.executable, "-m", "parmana_verifier", str(record_path), str(trust_path)],
+        [sys.executable, "-m", "parmana_verifier", str(record_path), str(trust_path), "--unsigned-trust"],
         capture_output=True, text=True, env=env, cwd=str(PYTHON_DIR),
     )
     return proc.returncode, json.loads(proc.stdout)
@@ -72,7 +72,7 @@ def run_python(record, trust, tmp_path, label):
 def run_node(record, trust, tmp_path, label):
     record_path, trust_path = write_inputs(record, trust, tmp_path, label)
     proc = subprocess.run(
-        [NODE, str(ROOT / "bin" / "parmana-verify.mjs"), str(record_path), str(trust_path)],
+        [NODE, str(ROOT / "bin" / "parmana-verify.mjs"), str(record_path), str(trust_path), "--unsigned-trust"],
         capture_output=True, text=True,
     )
     return proc.returncode, json.loads(proc.stdout)
