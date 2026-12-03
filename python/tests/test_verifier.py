@@ -44,6 +44,7 @@ def trust_entry(key_id, private_key, **overrides):
 def signed_record(private_key, key_id, body, created="2026-06-01T12:00:00.000Z", mode="raw"):
     """A schema version 3 record with one Ed25519 entry, signed over the whole-record message."""
     record = {
+        "hashAlgorithm": "sha256",
         "trustRecordId": "tr-1",
         "businessTransactionId": "btx-1",
         "transaction": body,
