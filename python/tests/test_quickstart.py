@@ -13,7 +13,7 @@ PYTHON_DIR = ROOT / "python"
 def run(record_path):
     env = dict(os.environ, PYTHONPATH=str(PYTHON_DIR))
     proc = subprocess.run(
-        [sys.executable, "-m", "parmana_verifier", str(record_path), str(FIXTURES / "trust-v3-single.json")],
+        [sys.executable, "-m", "parmana_verifier", str(record_path), str(FIXTURES / "trust-v3-single.json"), "--unsigned-trust"],
         capture_output=True, text=True, env=env, cwd=str(PYTHON_DIR),
     )
     return proc.returncode, json.loads(proc.stdout)

@@ -21,8 +21,10 @@ Test results, the security review scope and the changelog are indexed under [Rep
 Requires Node.js 24 or later. Ed25519 works on any Node 24 build; post-quantum ML-DSA-65 signatures need OpenSSL 3.5 or later. From a clone of this repository:
 
 ```sh
-node bin/parmana-verify.mjs test/vectors/parmana-core-generated/v3-hybrid-record.json test/vectors/parmana-core-generated/trust-v3-hybrid.json
+node bin/parmana-verify.mjs test/vectors/parmana-core-generated/v3-hybrid-record.json test/vectors/parmana-core-generated/trust-v3-hybrid.json --unsigned-trust
 ```
+
+The vectors' trust files are not signed, so the command above passes `--unsigned-trust` and prints a warning. A real deployment signs its trust file; see [Trust file signing](#trust-file-signing).
 
 ```json
 {"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true},"correspondence":{"status":"not_checked","executions":[]}}
@@ -33,7 +35,7 @@ The record is schema version 3, with two signatures (Ed25519 and ML-DSA-65). The
 The exit code is `0`. The `correspondence` field is a separate report, described in [Execution correspondence](#execution-correspondence). It does not change `valid` or the exit code. This sample record is a trimmed test vector that does not embed its authorization, so there is nothing to compare and its correspondence is reported as `not_checked`, not as a mismatch. A complete record from Parmana embeds the authorization and is checked. A record that has been changed is rejected:
 
 ```sh
-node bin/parmana-verify.mjs test/vectors/parmana-core-generated/v3-hybrid-record-tampered.json test/vectors/parmana-core-generated/trust-v3-hybrid.json
+node bin/parmana-verify.mjs test/vectors/parmana-core-generated/v3-hybrid-record-tampered.json test/vectors/parmana-core-generated/trust-v3-hybrid.json --unsigned-trust
 ```
 
 The exit code is `1`, and the output lists the failed checks. The test vectors are labelled test material; see [test/vectors/README.md](test/vectors/README.md). For real records, pin the keys you trust (see [Pinning a key](#pinning-a-key)).
@@ -53,12 +55,12 @@ The package is published on npm as [`@parmana/verifier`](https://www.npmjs.com/p
 
 ```sh
 npm install -g @parmana/verifier
-parmana-verify <proof.json> <trust.json>
+parmana-verify <proof.json> <trust.json> --trust-anchor <public-key.pem>
 parmana-verify key-fingerprint <public-key.pem>
 ```
 
 ```sh
-npx @parmana/verifier <proof.json> <trust.json>
+npx @parmana/verifier <proof.json> <trust.json> --trust-anchor <public-key.pem>
 ```
 
 From a clone of this repository, run the same commands with `node bin/parmana-verify.mjs` in place of `parmana-verify`.
@@ -67,7 +69,7 @@ There is also a Python version in [`python/`](python/README.md). It checks the s
 
 ```sh
 pip install parmana-verifier
-parmana-verify <proof.json> <trust.json>
+parmana-verify <proof.json> <trust.json> --trust-anchor <public-key.pem>
 ```
 
 - `proof.json` is the Execution Trust Record.
@@ -91,9 +93,21 @@ parmana-verify <proof.json> <trust.json>
 
 - `key-fingerprint` prints the `sha256:` value to pin for a PEM key. To pin a key safely, follow the steps in [Pinning a key](#pinning-a-key).
 
-The verify command prints one line of JSON and exits with `0` (valid), `1` (invalid, with reasons), or `2` (usage, missing file, or invalid JSON). The full input and output rules are in [docs/FORMAT.md](docs/FORMAT.md).
+The verify command prints one line of JSON, including `trustSigned`, and exits with `0` (valid), `1` (invalid, with reasons), or `2` (usage, missing file, invalid JSON, or a trust file that is unsigned or does not verify). The full input and output rules are in [docs/FORMAT.md](docs/FORMAT.md).
 
-On Windows PowerShell, use the same commands with Windows paths, for example `node bin\parmana-verify.mjs proof.json trust.json`.
+On Windows PowerShell, use the same commands with Windows paths, for example `node bin\parmana-verify.mjs proof.json trust.json --trust-anchor anchor.pem`.
+
+## Trust file signing
+
+Decision D30. The trust file is trusted only with a detached Ed25519 signature over its exact bytes, in `<trust.json>.sig`. The public key that verifies it is the **trust anchor**, given with `--trust-anchor`. The anchor is supplied outside the trust file, so changing the file alone cannot change which keys it trusts. Keep the signing key away from the verifier, and copy only the public key to the machine that verifies records.
+
+```sh
+openssl genpkey -algorithm ed25519 -out trust-signing.key
+openssl pkey -in trust-signing.key -pubout -out trust-anchor.pem
+openssl pkeyutl -sign -rawin -inkey trust-signing.key -in trust.json -out trust.json.sig
+```
+
+Re-sign after every change to `trust.json`. The verifier refuses the record (exit `2`) when the signature is missing, does not verify, or the anchor is not an Ed25519 public key. `--unsigned-trust` skips the check. It is for local tests only, and the verifier prints a warning and reports `trustSigned: false`.
 
 ## Execution correspondence
 

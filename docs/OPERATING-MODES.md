@@ -37,7 +37,7 @@ A trust file can keep an old key so that records signed under it keep verifying,
 
 The downgrade guard (FORMAT.md, "Downgrade guard") applies to every key valid at a record's `createdAt`. So while a key is in its window, every record it covers needs that key's signature as well. If a key is listed with an open window from an earlier date and signs nothing, every later record of the other algorithm is refused. Set the windows to the real period of use.
 
-**Not yet done:** the trust file is not signed. A verifier operator must protect it by other means, such as review and version control. The server signs its own key validity file (parmana-core, decision D30). The standalone verifier does not yet.
+**Trust file signing:** the trust file is trusted only with a detached Ed25519 signature (`trust.json.sig`) that verifies against the anchor given with `--trust-anchor`. See the README, "Trust file signing". The anchor is supplied on the command line, not from the trust file, so the file alone cannot change which keys are trusted.
 
 ## Removed flags
 

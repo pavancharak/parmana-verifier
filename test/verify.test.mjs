@@ -146,7 +146,7 @@ test("CLI exits 0 for a valid record", () => {
   const keys = join(dir, "keys.json");
   writeFileSync(proof, JSON.stringify(makeRecord({}, key)));
   writeFileSync(keys, JSON.stringify({ keys: [trustEntry("test-key", "ed25519", key)] }));
-  const run = runCli([proof, keys]);
+  const run = runCli([proof, keys, "--unsigned-trust"]);
   assert.equal(run.status, 0, run.stderr);
   assert.equal(JSON.parse(run.stdout).valid, true);
 });
@@ -160,7 +160,7 @@ test("CLI exits 1 for a tampered record", () => {
   const keys = join(dir, "keys.json");
   writeFileSync(proof, JSON.stringify(record));
   writeFileSync(keys, JSON.stringify({ keys: [trustEntry("test-key", "ed25519", key)] }));
-  assert.equal(runCli([proof, keys]).status, 1);
+  assert.equal(runCli([proof, keys, "--unsigned-trust"]).status, 1);
 });
 
 test("CLI exits 2 on usage and read errors, and on a trust file with a removed flag", () => {
@@ -173,5 +173,5 @@ test("CLI exits 2 on usage and read errors, and on a trust file with a removed f
   const keys = join(dir, "keys.json");
   writeFileSync(proof, JSON.stringify(makeRecord({}, key)));
   writeFileSync(keys, JSON.stringify({ keys: [trustEntry("test-key", "ed25519", key)], allowLegacyV2: true }));
-  assert.equal(runCli([proof, keys]).status, 2);
+  assert.equal(runCli([proof, keys, "--unsigned-trust"]).status, 2);
 });

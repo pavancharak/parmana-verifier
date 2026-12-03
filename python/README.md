@@ -54,7 +54,7 @@ parmana-verify test/vectors/parmana-core-generated/v3-single-record.json test/ve
 The record is schema version 3 with one Ed25519 signature (single mode). The exit code is `0`. The `correspondence` report is `not_checked` here because the record embeds no authorization, so there is nothing to compare. That is not a mismatch. The report does not change `valid` or the exit code. Change a covered field and the record is rejected. The sample below changes the amount in a copy and runs the same trust file:
 
 ```sh
-parmana-verify <tampered-copy.json> test/vectors/parmana-core-generated/trust-v3-single.json
+parmana-verify <tampered-copy.json> test/vectors/parmana-core-generated/trust-v3-single.json --unsigned-trust
 ```
 
 The exit code is `1`, and `errors` names the failed checks: `trustRecordHash mismatch` and `signature verification failed`. The same check from Python:
@@ -74,8 +74,13 @@ The sample files are test material, signed with a fixed test key. For real recor
 ## Command line
 
 ```sh
-parmana-verify <proof.json> <trust.json>
+parmana-verify <proof.json> <trust.json> --trust-anchor <public-key.pem>
 parmana-verify key-fingerprint <public-key.pem>
+```
+
+The trust file must be signed: `<trust.json>.sig` is a detached Ed25519 signature over its exact bytes, made by the key given as `--trust-anchor` (decision D30). `--unsigned-trust` skips that check for local tests only. See the main README, [Trust file signing](../README.md#trust-file-signing).
+
+```sh
 ```
 
 - `verify` prints one line of JSON and exits `0` when the record is valid, `1` when it is invalid, and `2` for a usage or read error.
