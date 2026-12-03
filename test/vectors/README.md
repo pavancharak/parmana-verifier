@@ -4,6 +4,8 @@
 
 All vectors are schema version 3 (decision D24). Schema version 2 records and the legacy top-level `signature` field are no longer accepted, so the earlier vectors were removed.
 
+Every schema version 3 record carries `hashAlgorithm: "sha256"` (decision D28). The field is covered by the signatures. A record with a missing or different `hashAlgorithm` is refused, even when its signatures are valid. `test/hash-algorithm.test.mjs` pins this behaviour.
+
 ## `parmana-core-generated/`: records signed by parmana-core's signing code
 
 These files are produced by `scripts/generate-verifier-vectors.ts` in parmana-core, which calls the server's own signing code (`VerificationCrypto`). The canonical bytes therefore come from parmana-core, not from this repository. The script writes the private keys into the directory you give it, and refuses any directory inside the parmana-core checkout. Only the public records and trust files are kept here.
