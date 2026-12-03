@@ -135,6 +135,18 @@ def test_schema_version_2_is_refused():
     assert "only schemaVersion 3" in result["errors"][0]
 
 
+def test_missing_or_other_hash_algorithm_is_refused():
+    # Decision D28: the record must name sha256, and the refusal does not depend on the hash itself.
+    base = load("v3-single-record.json")
+    trust = parse_trust_policy(load("trust-v3-single.json"))
+    without = {k: v for k, v in base.items() if k != "hashAlgorithm"}
+    other = {**base, "hashAlgorithm": "sha512"}
+    for record in (without, other):
+        result = verify_execution_trust_record(record, trust.keys)
+        assert result["valid"] is False
+        assert any("hashAlgorithm" in error for error in result["errors"]), result["errors"]
+
+
 def test_single_entry_at_or_after_cutover_is_refused():
     record = load("v3-single-record.json")
     trust = parse_trust_policy(load("trust-v3-single.json"))

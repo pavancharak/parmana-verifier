@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - **Breaking (decision D28): records must name their hash.** A schema version 3 record must carry `hashAlgorithm` set to `sha256`, which the signatures cover. A record with a missing or different value is refused, before the hash is checked. Records made before this change must be re-issued by parmana-core.
-- Test vectors now carry `hashAlgorithm`. `test/hash-algorithm.test.mjs` pins the refusal in Node. The Python verifier applies the same check, but it has no dedicated refusal test yet.
+- Test vectors now carry `hashAlgorithm`. `test/hash-algorithm.test.mjs` pins the refusal in Node, and `python/tests/test_verifier.py` pins it in Python.
 
 ## [5.0.0] - 2026-11-21
 
