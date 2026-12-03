@@ -131,6 +131,8 @@ A compromised key is rejected whatever the timestamp, so signatures it made stay
 
 The verifier accepts only schema version 3 (decision D24). Any other `schemaVersion`, or none, is refused before any signature is read. Schema version 2 and the legacy top-level `signature` are no longer accepted.
 
+A schema version 3 record must also name its hash in `hashAlgorithm`, set to `sha256`, which the signatures cover (decision D28). A missing or different value is refused.
+
 A schema version 3 record has a `signatures` array of one or two entries, each for a different algorithm:
 
 - **Single mode**: one entry, Ed25519 or ML-DSA-65, the configured algorithm. One valid entry is accepted.

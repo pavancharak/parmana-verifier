@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Breaking (decision D28): records must name their hash.** A schema version 3 record must carry `hashAlgorithm` set to `sha256`, which the signatures cover. A record with a missing or different value is refused, before the hash is checked. Records made before this change must be re-issued by parmana-core.
+- Test vectors now carry `hashAlgorithm`. `test/hash-algorithm.test.mjs` pins the refusal in Node. The Python verifier applies the same check, but it has no dedicated refusal test yet.
+
 ## [5.0.0] - 2026-11-21
 
 - **Breaking (decision D24): schema version 3 only.** Both verifiers accept only `schemaVersion` 3. Records with `schemaVersion` 2, or with none, are refused before any signature is read. The legacy top-level `signature` field is no longer read, and the `value` name of a signature entry is no longer accepted. No customer or vendor received an earlier record, so there is no migration path.

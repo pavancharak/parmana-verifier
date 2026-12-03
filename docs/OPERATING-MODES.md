@@ -2,7 +2,7 @@
 
 The verifier reads its policy from the trust file, never from environment variables. A policy is fixed and reviewable, and a change to it shows up in review. This page says which policy to use for each state of a parmana-core deployment, and how to move between them.
 
-Every record is schema version 3 (decision D24). The only policy choices are whether one signature is enough, and from when two are required. The tests for both are in `test/operating-modes.test.mjs` and `test/whole-record.test.mjs`.
+Every record is schema version 3 (decision D24) and names its hash as `sha256` (decision D28). The only policy choices are whether one signature is enough, and from when two are required. The tests for both are in `test/operating-modes.test.mjs` and `test/whole-record.test.mjs`.
 
 ## The two policies
 
