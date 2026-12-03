@@ -33,6 +33,8 @@ export function decision(accepted) {
 // Signs a schema version 3 record with one Ed25519 key (single mode), as parmana-core does: the
 // hash covers the seven canonical fields, and the signature covers the whole record. TEST KEY.
 export function signRecordV3(record, privateKey, keyId) {
+  // Set before the hash is computed, so the whole-record signature covers it (decision D28).
+  record.hashAlgorithm = "sha256";
   record.schemaVersion = 3;
   record.trustRecordHash = createHash("sha256").update(canonicalBytes(canonicalTrustRecord(record))).digest("hex");
   record.signatures = [

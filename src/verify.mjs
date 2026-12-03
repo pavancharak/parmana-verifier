@@ -89,11 +89,21 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
     };
   }
 
+  // The record must name its hash algorithm (decision D28). This verifier implements only sha256.
+  // The name is covered by the whole-record signatures, so it cannot be changed without breaking them.
+  const hashAlgorithmValid = record.hashAlgorithm === "sha256";
+
+  if (!hashAlgorithmValid) {
+    errors.push(
+      `unsupported or missing hashAlgorithm ${String(record.hashAlgorithm)}: this verifier implements sha256 (decision D28).`,
+    );
+  }
+
   const canonical = canonicalBytes(canonicalTrustRecord(record));
   const expectedHash = createHash("sha256").update(canonical).digest("hex");
-  const hashValid = expectedHash === record.trustRecordHash;
+  const hashValid = hashAlgorithmValid && expectedHash === record.trustRecordHash;
 
-  if (!hashValid) {
+  if (hashAlgorithmValid && !hashValid) {
     errors.push(`trustRecordHash mismatch: expected ${expectedHash}.`);
   }
 

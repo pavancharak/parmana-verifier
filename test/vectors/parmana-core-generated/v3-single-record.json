@@ -1,4 +1,5 @@
 {
+  "hashAlgorithm": "sha256",
   "trustRecordId": "single-record-v3-fixture",
   "businessTransactionId": "single-record-v3-fixture",
   "transaction": {
@@ -18,7 +19,7 @@
     {
       "algorithm": "ed25519",
       "keyId": "single-record-ed",
-      "signature": "eGi6ISiRT/tiln/W7yXaXsGrtH+O++olih+NIjqbwwIxThkq0GUHhYEgjf+Pjv8puGgHz2+r8fJByKoxIFQjDA=="
+      "signature": "s8D9Fg9dv1efz6ZrT7gHpwLYigdlDtMblueDOJxiiPiaCzfv2h26AzER3aXyaNDr79XykYIn7v/99z4u6UmADQ=="
     }
   ]
 }

@@ -32,6 +32,7 @@ export function makeMlDsaKeyPair() {
 // The record fields, with schemaVersion 3 and an updatedAt that a whole-record signature covers.
 function baseFields(overrides) {
   return {
+    hashAlgorithm: "sha256",
     trustRecordId: "tr_test_1",
     businessTransactionId: "bt_test_1",
     transaction: { amount: 100, currency: "INR", payee: "vendor-a" },

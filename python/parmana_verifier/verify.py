@@ -96,10 +96,18 @@ def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None)
             "checks": {},
         }
 
-    expected_hash = hashlib.sha256(canonical_bytes(canonical_trust_record(record))).hexdigest()
-    hash_valid = expected_hash == record.get("trustRecordHash")
+    # The record must name its hash algorithm (decision D28). This verifier implements only sha256.
+    # The name is covered by the whole-record signatures, so it cannot be changed without breaking them.
+    hash_algorithm_valid = record.get("hashAlgorithm") == "sha256"
+    if not hash_algorithm_valid:
+        errors.append(
+            f"unsupported or missing hashAlgorithm {record.get('hashAlgorithm')!r}: this verifier implements sha256 (decision D28)."
+        )
 
-    if not hash_valid:
+    expected_hash = hashlib.sha256(canonical_bytes(canonical_trust_record(record))).hexdigest()
+    hash_valid = hash_algorithm_valid and expected_hash == record.get("trustRecordHash")
+
+    if hash_algorithm_valid and not hash_valid:
         errors.append(f"trustRecordHash mismatch: expected {expected_hash}.")
 
     context = _Context(trust_keys, record.get("createdAt"))

@@ -127,6 +127,7 @@ test("the Ed25519 entry signs the version 3 message: every covered field plus sc
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     trustRecordHash: record.trustRecordHash,
+    hashAlgorithm: record.hashAlgorithm,
     schemaVersion: 3,
   });
   const edSig = Buffer.from(record.signatures[0].signature, "base64");
