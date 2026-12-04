@@ -18,7 +18,7 @@ const mlDsaSupported = (() => {
 const SKIP = mlDsaSupported ? false : "needs Node 24+ with OpenSSL 3.5+ (ML-DSA-65)";
 
 function keysFor(ed, ml) {
-  return trustSet(trustEntry("ed-key", "ed25519", ed), trustEntry("ml-key", "dilithium3", ml));
+  return trustSet(trustEntry("ed-key", "ed25519", ed), trustEntry("ml-key", "ml-dsa-65", ml));
 }
 
 test("a hybrid record with both valid signatures verifies", { skip: SKIP }, () => {
@@ -35,7 +35,7 @@ test("a hybrid record is invalid when its ML-DSA signature is wrong", { skip: SK
   const ml = makeMlDsaKeyPair();
   const other = makeMlDsaKeyPair();
   const record = makeHybridRecord({}, { ed, ml });
-  const result = verifyExecutionTrustRecord(record, trustSet(trustEntry("ed-key", "ed25519", ed), trustEntry("ml-key", "dilithium3", other)));
+  const result = verifyExecutionTrustRecord(record, trustSet(trustEntry("ed-key", "ed25519", ed), trustEntry("ml-key", "ml-dsa-65", other)));
   assert.equal(result.valid, false);
   assert.equal(result.checks.signatures, false);
   assert.match(result.errors.join(" "), /signature verification failed for keyId "ml-key"/);
@@ -82,7 +82,7 @@ test("an unknown algorithm in signatures is rejected", { skip: SKIP }, () => {
   assert.match(result.errors.join(" "), /unsupported algorithm: rsa/);
 });
 
-test("a dilithium3 entry naming an Ed25519 key is rejected", { skip: SKIP }, () => {
+test("a ml-dsa-65 entry naming an Ed25519 key is rejected", { skip: SKIP }, () => {
   const ed = makeKeyPair();
   const ml = makeMlDsaKeyPair();
   const full = makeHybridRecord({}, { ed, ml });
@@ -91,7 +91,7 @@ test("a dilithium3 entry naming an Ed25519 key is rejected", { skip: SKIP }, () 
   });
   const result = verifyExecutionTrustRecord(record, keysFor(ed, ml));
   assert.equal(result.valid, false);
-  assert.match(result.errors.join(" "), /is trusted for ed25519, not dilithium3/);
+  assert.match(result.errors.join(" "), /is trusted for ed25519, not ml-dsa-65/);
 });
 
 test("a hybrid record whose signed fields were altered is invalid", { skip: SKIP }, () => {

@@ -28,7 +28,7 @@ The verifier uses these fields:
 
 A signature entry is an object with:
 
-- `algorithm`: `ed25519` or `dilithium3`.
+- `algorithm`: `ed25519` or `ml-dsa-65`.
 - `keyId`: the trust-set key to use.
 - `signature`: base64 text of the signature. The older field name `value` is not read.
 
@@ -39,7 +39,7 @@ The file is an object with a `keys` array. Each entry has:
 | Field | Required | Rule |
 |---|---|---|
 | `keyId` | Yes | Non-empty, unique within the file. |
-| `algorithm` | Yes | `ed25519` or `dilithium3`. |
+| `algorithm` | Yes | `ed25519` or `ml-dsa-65`. |
 | `publicKeyPem` | Yes | A PEM public key. |
 | `fingerprint` | Yes | `sha256:` plus 64 lowercase hex digits, equal to the key's fingerprint. |
 | `validFrom` | Yes | An ISO 8601 timestamp. The window includes this instant. |
@@ -107,7 +107,7 @@ Any failure makes the record invalid.
 ## Algorithms
 
 - **`ed25519`:** Ed25519 keys. The signed message is the canonical message. For messages longer than 4,096 bytes, the verifier also accepts a commitment: the signed message is the prefix `PARMANA-ED25519-LARGE-MESSAGE-V1` followed by a zero byte, then the SHA-512 digest of the message. A raw signature over a large message is also accepted. A commitment over a small message is refused.
-- **`dilithium3`:** ML-DSA-65 keys. Raw signatures only, with no commitment. It needs Node.js 24 or newer with OpenSSL 3.5 or newer. On an older runtime, a record with a `dilithium3` entry is reported as invalid with the reason "needs Node 24 or later".
+- **`ml-dsa-65`:** ML-DSA-65 keys. Raw signatures only, with no commitment. It needs Node.js 24 or newer with OpenSSL 3.5 or newer. On an older runtime, a record with a `ml-dsa-65` entry is reported as invalid with the reason "needs Node 24 or later".
 
 ## Trust rules
 

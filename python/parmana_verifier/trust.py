@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives import serialization
 
 from .timestamps import parse_timestamp
 
-ALGORITHM_NAMES = ["ed25519", "dilithium3"]
+ALGORITHM_NAMES = ["ed25519", "ml-dsa-65"]
 _FINGERPRINT = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 

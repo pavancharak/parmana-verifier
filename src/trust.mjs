@@ -11,7 +11,7 @@
 import { createHash, createPublicKey } from "node:crypto";
 import { parseTimestamp } from "./timestamp.mjs";
 
-export const ALGORITHM_NAMES = ["ed25519", "dilithium3"];
+export const ALGORITHM_NAMES = ["ed25519", "ml-dsa-65"];
 
 export function keyFingerprint(publicKeyPem) {
   return fingerprintOfKey(createPublicKey(publicKeyPem));

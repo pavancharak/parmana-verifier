@@ -68,10 +68,10 @@ test("a compromised key is rejected even inside its window", () => {
 test("a signature whose algorithm differs from the trusted key's is rejected", () => {
   const key = makeKeyPair();
   const record = makeRecord({}, key);
-  const trust = trustSet(trustEntry("test-key", "dilithium3", key));
+  const trust = trustSet(trustEntry("test-key", "ml-dsa-65", key));
   const result = verifyExecutionTrustRecord(record, trust);
   assert.equal(result.valid, false);
-  assert.match(result.errors.join(" "), /is trusted for dilithium3, not ed25519/);
+  assert.match(result.errors.join(" "), /is trusted for ml-dsa-65, not ed25519/);
 });
 
 test("an unparseable createdAt is rejected", () => {
