@@ -19,7 +19,7 @@
 //               commitment: the prefix below followed by the SHA-512 digest of
 //               the canonical bytes. A raw signature over a large message is
 //               also accepted. A commitment over a small message is rejected.
-//   dilithium3  ML-DSA-65 keys (Node 24+ with OpenSSL 3.5+). Raw signatures
+//   ml-dsa-65  ML-DSA-65 keys (Node 24+ with OpenSSL 3.5+). Raw signatures
 //               only.
 //
 // The verifier reads no environment variables, no private keys, and makes no
@@ -37,7 +37,7 @@ import { parseTimestamp } from "./timestamp.mjs";
 
 const ALGORITHMS = {
   ed25519: { keyType: "ed25519", commitment: true },
-  dilithium3: { keyType: "ml-dsa-65", commitment: false },
+  "ml-dsa-65": { keyType: "ml-dsa-65", commitment: false },
 };
 
 const RAW_MESSAGE_LIMIT_BYTES = 4096;
@@ -223,8 +223,8 @@ function verifyEntry(entry, message, context, errors) {
     return false;
   }
 
-  if (entry.algorithm === "dilithium3" && !mlDsaSupported()) {
-    errors.push("algorithm dilithium3 needs Node 24 or later with OpenSSL 3.5 or later.");
+  if (entry.algorithm === "ml-dsa-65" && !mlDsaSupported()) {
+    errors.push("algorithm ml-dsa-65 needs Node 24 or later with OpenSSL 3.5 or later.");
     return false;
   }
 

@@ -28,7 +28,7 @@ const CUTOVER_BEFORE_RECORD = "2026-01-01T00:00:00.000Z";
 const CUTOVER_AFTER_RECORD = "2999-01-01T00:00:00.000Z";
 
 function keysFor(ed, ml) {
-  return trustSet(trustEntry("ed-key", "ed25519", ed), trustEntry("ml-key", "dilithium3", ml));
+  return trustSet(trustEntry("ed-key", "ed25519", ed), trustEntry("ml-key", "ml-dsa-65", ml));
 }
 
 test("a server-signed version 3 hybrid record verifies", { skip: SKIP }, () => {

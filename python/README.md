@@ -14,7 +14,7 @@ This is the Python counterpart of the Node verifier in the repository root. It c
 - Execution correspondence, as a separate `correspondence` report in the output: each execution's dispatched content hash must equal the authorized one, and the nonce, business transaction hash, policy content hash and authority grant must match the authorization. A `passed` report needs every execution checked and corresponding. The report does not change `valid` or the exit code. See [Execution correspondence](../README.md#execution-correspondence) in the repository README; the Node verifier gives the same report.
 - The `hybridRequiredFrom` cutover, when the trust file sets one. A record created at or after it must carry both entries; one created before it is accepted with one valid entry. The removed flags `allowLegacyOnly` and `allowLegacyV2` are refused.
 
-**ML-DSA-65 (`dilithium3`) signatures are checked** with `cryptography` 48.0.0 or later, over the same message as the Ed25519 entry. A hybrid record is accepted only when both entries verify, so one valid part is never enough.
+**ML-DSA-65 (`ml-dsa-65`) signatures are checked** with `cryptography` 48.0.0 or later, over the same message as the Ed25519 entry. A hybrid record is accepted only when both entries verify, so one valid part is never enough.
 
 **Other differences from the Node verifier**
 

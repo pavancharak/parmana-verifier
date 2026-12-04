@@ -117,14 +117,14 @@ def test_server_signed_record_with_a_field_added_after_signing_is_rejected():
 
 def test_tampered_ml_dsa_signature_fails_the_check():
     record = load("v3-hybrid-record.json")
-    entry = next(item for item in record["signatures"] if item["algorithm"] == "dilithium3")
+    entry = next(item for item in record["signatures"] if item["algorithm"] == "ml-dsa-65")
     value = entry["signature"]
     entry["signature"] = ("A" if value[0] != "A" else "B") + value[1:]
     trust = parse_trust_policy(load("trust-v3-hybrid.json"))
     result = verify_execution_trust_record(record, trust.keys, trust.hybrid_required_from)
     assert result["checks"]["signatures"] is False
     assert result["valid"] is False
-    assert any("signature verification failed" in error and "dilithium3" in error for error in result["errors"])
+    assert any("signature verification failed" in error and "ml-dsa-65" in error for error in result["errors"])
 
 
 def test_schema_version_2_is_refused():

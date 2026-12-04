@@ -34,7 +34,7 @@ function edTrust(overrides = {}) {
 }
 
 function mlTrust(overrides = {}) {
-  return trustEntry("ml-key", "dilithium3", ml, {
+  return trustEntry("ml-key", "ml-dsa-65", ml, {
     validFrom: OPEN_FROM_2025,
     ...overrides,
   });

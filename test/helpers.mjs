@@ -91,7 +91,7 @@ export function makeHybridRecord(overrides, { ed, ml }, { entries } = {}) {
       signature: signRaw(null, message, ed.privateKey).toString("base64"),
     },
     {
-      algorithm: "dilithium3",
+      algorithm: "ml-dsa-65",
       keyId: "ml-key",
       signature: signRaw(null, message, ml.privateKey).toString("base64"),
     },

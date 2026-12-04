@@ -19,7 +19,7 @@ For a record passed to `verifyExecutionTrustRecord(record, trustKeys)`:
    - the record's `createdAt` falls within `[validFrom, validUntil)`;
    - its algorithm matches the signature entry.
 
-The verifier makes no network calls and has no runtime dependencies. It depends on Node 24 with OpenSSL 3.5 or newer for ML-DSA-65 (`dilithium3`).
+The verifier makes no network calls and has no runtime dependencies. It depends on Node 24 with OpenSSL 3.5 or newer for ML-DSA-65 (`ml-dsa-65`).
 
 ## In scope
 

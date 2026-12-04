@@ -18,7 +18,7 @@ Supported algorithms:
               commitment: the prefix below followed by the SHA-512 digest of
               the message. A raw signature is also accepted. A commitment over
               a small message is rejected.
-  dilithium3  ML-DSA-65 keys, verified over the same message as the ed25519
+  ml-dsa-65  ML-DSA-65 keys, verified over the same message as the ed25519
               entry. There is no commitment form. Needs cryptography 48.0.0 or
               later.
 
@@ -52,7 +52,7 @@ WHOLE_RECORD_EXCLUDED_FIELDS = ("signature", "signatures", "schemaVersion", "ver
 
 ALGORITHMS = {
     "ed25519": {"commitment": True},
-    "dilithium3": {"commitment": False},
+    "ml-dsa-65": {"commitment": False},
 }
 
 
@@ -217,7 +217,7 @@ def _verify_entry(entry, message, context, errors):
         errors.append(f'public key for keyId "{key_id}" does not match its pinned fingerprint.')
         return False
 
-    expected_key_type = MLDSA65PublicKey if algorithm_name == "dilithium3" else Ed25519PublicKey
+    expected_key_type = MLDSA65PublicKey if algorithm_name == "ml-dsa-65" else Ed25519PublicKey
     if not isinstance(public_key, expected_key_type):
         errors.append(f'public key for keyId "{key_id}" has type {type(public_key).__name__}, expected {algorithm_name}.')
         return False
