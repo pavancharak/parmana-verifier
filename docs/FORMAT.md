@@ -68,7 +68,7 @@ The command prints one line of JSON:
 - `errors`: a list of plain-text reasons, empty when valid.
 - `checks.trustRecordHash`: whether the hash matched the six canonical fields.
 - `checks.signatures`: whether the `signatures` array passed the rules in [Hybrid signatures](#hybrid-signatures), including the cutover.
-- `correspondence`: a separate report on whether what was dispatched is what was authorized. It does not change `valid` or the exit code. See the README.
+- `correspondence`: a separate report on whether what was dispatched is what was authorized. It does not change `valid` or the exit code. It is reported only for a record that verifies: for any other record its status is `not_checked`, so it never shows `passed` for a refused record. See the README.
 
 If the record is not a JSON object, the result is `{"valid":false,"errors":["record must be a JSON object"],"checks":{}}`.
 

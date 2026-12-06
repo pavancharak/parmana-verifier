@@ -14,7 +14,7 @@ trust file.
 import json
 import sys
 
-from .correspondence import check_trust_record_correspondence
+from .correspondence import correspondence_report
 from .policy_v2 import verify_evidence_chain, verify_review_outcome
 from .trust import key_fingerprint, parse_trust_policy
 from .trust_signature import TRUST_SIGNATURE_SUFFIX, verify_trust_file_signature
@@ -152,10 +152,11 @@ def main(argv=None):
         trust_signed = True
 
     result = verify_execution_trust_record(proof, policy.keys, policy.hybrid_required_from)
-    # The correspondence report does not change "valid" or the exit code (see correspondence.py).
+    # The correspondence report does not change "valid" or the exit code. It is reported only for a record that
+    # verifies: for any other record it is "not_checked" (see correspondence_report in correspondence.py).
     report = dict(json.loads(result_to_json(result)))
     report["trustSigned"] = trust_signed
-    report["correspondence"] = check_trust_record_correspondence(proof)
+    report["correspondence"] = correspondence_report(proof, result["valid"])
     print(json.dumps(report, separators=(",", ":")))
 
     return 0 if result["valid"] else 1

@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { verifyExecutionTrustRecord } from "../src/verify.mjs";
 import { keyFingerprint, parseTrustPolicy } from "../src/trust.mjs";
-import { checkTrustRecordCorrespondence } from "../src/correspondence.mjs";
+import { correspondenceReport } from "../src/correspondence.mjs";
 import { verifyEvidenceChain, verifyReviewOutcome } from "../src/policy-v2.mjs";
 import {
   TRUST_SIGNATURE_SUFFIX,
@@ -174,12 +174,13 @@ const result = verifyExecutionTrustRecord(proof, policy.keys, {
   hybridRequiredFrom: policy.hybridRequiredFrom ?? undefined,
 });
 
-// The correspondence report does not change `valid` or the exit code (see src/correspondence.mjs).
+// The correspondence report does not change `valid` or the exit code. It is reported only for a record that verifies:
+// for any other record it is "not_checked" (see correspondenceReport in src/correspondence.mjs).
 console.log(
   JSON.stringify({
     ...result,
     trustSigned,
-    correspondence: checkTrustRecordCorrespondence(proof),
+    correspondence: correspondenceReport(proof, result),
   }),
 );
 

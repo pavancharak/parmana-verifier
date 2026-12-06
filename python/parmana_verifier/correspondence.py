@@ -108,3 +108,15 @@ def check_trust_record_correspondence(record):
         status = "passed"
 
     return {"status": status, "executions": executions}
+
+
+def correspondence_report(record, valid):
+    """The report the command-line tools print. Computed only for a record that verifies: when `valid` is not True,
+    the status is "not_checked" whatever the fields say. `valid` still alone decides the exit code."""
+    if valid is not True:
+        return {
+            "status": "not_checked",
+            "reason": "the record did not verify, so its correspondence is not reported",
+            "executions": [],
+        }
+    return check_trust_record_correspondence(record)

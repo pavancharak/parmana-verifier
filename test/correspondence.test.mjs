@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { checkExecutionCorrespondence, checkTrustRecordCorrespondence } from "../src/correspondence.mjs";
+import { checkExecutionCorrespondence, checkTrustRecordCorrespondence, correspondenceReport } from "../src/correspondence.mjs";
 
 const AUTH = {
   nonce: "n-1",
@@ -112,4 +112,21 @@ test("the record is not modified", () => {
   const before = JSON.stringify(input);
   checkTrustRecordCorrespondence(input);
   assert.equal(JSON.stringify(input), before);
+});
+
+test("a record that does not verify is never reported as passed, even when its fields match", () => {
+  const matching = record([{ executionId: "e-1", evidence: { correspondence: correspondence() } }]);
+  assert.equal(checkTrustRecordCorrespondence(matching).status, "passed", "fixture must be a passing record");
+  const report = correspondenceReport(matching, { valid: false });
+  assert.equal(report.status, "not_checked");
+  assert.deepEqual(report.executions, []);
+});
+
+test("a record that verifies keeps its correspondence result", () => {
+  const matching = record([{ executionId: "e-1", evidence: { correspondence: correspondence() } }]);
+  assert.equal(correspondenceReport(matching, { valid: true }).status, "passed");
+  const mismatched = record([
+    { executionId: "e-1", evidence: { correspondence: correspondence({ dispatchedContentHash: "h-other" }) } },
+  ]);
+  assert.equal(correspondenceReport(mismatched, { valid: true }).status, "failed");
 });

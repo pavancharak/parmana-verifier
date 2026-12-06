@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+- **Behaviour change: correspondence is reported only for a record that verifies.** For a record whose signatures or trust-record hash fail, `correspondence` is now `not_checked` with a reason, not the status its fields would give. Before this change a tampered record reported `valid: false` and `correspondence: passed`, so a reader who looked at `correspondence` alone saw a pass. `valid`, the exit code and every other check are unchanged. Both verifiers. Shared rule: `correspondenceReport` (Node, `src/correspondence.mjs`) and `correspondence_report` (Python, `parmana_verifier/correspondence.py`). Found by the 2026-12-06 refund check; issue #53.
+
 ## [5.0.0] - 2026-11-21
 
 - **Breaking (decision D24): schema version 3 only.** Both verifiers accept only `schemaVersion` 3. Records with `schemaVersion` 2, or with none, are refused before any signature is read. The legacy top-level `signature` field is no longer read, and the `value` name of a signature entry is no longer accepted. No customer or vendor received an earlier record, so there is no migration path.

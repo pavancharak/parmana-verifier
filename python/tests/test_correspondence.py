@@ -3,6 +3,7 @@ import copy
 from parmana_verifier.correspondence import (
     check_execution_correspondence,
     check_trust_record_correspondence,
+    correspondence_report,
 )
 
 AUTH = {
@@ -137,3 +138,20 @@ def test_the_record_is_not_modified():
     before = copy.deepcopy(value)
     check_trust_record_correspondence(value)
     assert value == before
+
+
+def test_a_record_that_does_not_verify_is_never_reported_as_passed():
+    matching = record([{"executionId": "e-1", "evidence": {"correspondence": correspondence()}}])
+    assert check_trust_record_correspondence(matching)["status"] == "passed"  # fixture must be a passing record
+    report = correspondence_report(matching, False)
+    assert report["status"] == "not_checked"
+    assert report["executions"] == []
+
+
+def test_a_record_that_verifies_keeps_its_correspondence_result():
+    matching = record([{"executionId": "e-1", "evidence": {"correspondence": correspondence()}}])
+    assert correspondence_report(matching, True)["status"] == "passed"
+    mismatched = record([
+        {"executionId": "e-1", "evidence": {"correspondence": correspondence(dispatchedContentHash="h-other")}}
+    ])
+    assert correspondence_report(mismatched, True)["status"] == "failed"
