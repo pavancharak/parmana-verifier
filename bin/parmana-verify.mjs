@@ -13,7 +13,6 @@
 import { readFileSync } from "node:fs";
 import { verifyExecutionTrustRecord } from "../src/verify.mjs";
 import { keyFingerprint, parseTrustPolicy } from "../src/trust.mjs";
-import { checkTrustRecordCorrespondence } from "../src/correspondence.mjs";
 import { verifyEvidenceChain, verifyReviewOutcome } from "../src/policy-v2.mjs";
 import {
   TRUST_SIGNATURE_SUFFIX,
@@ -174,13 +173,8 @@ const result = verifyExecutionTrustRecord(proof, policy.keys, {
   hybridRequiredFrom: policy.hybridRequiredFrom ?? undefined,
 });
 
-// The correspondence report does not change `valid` or the exit code (see src/correspondence.mjs).
-console.log(
-  JSON.stringify({
-    ...result,
-    trustSigned,
-    correspondence: checkTrustRecordCorrespondence(proof),
-  }),
-);
+// The result carries the correspondence report, which is reported only for a record that verifies (see
+// verifyExecutionTrustRecord). It does not change `valid` or the exit code.
+console.log(JSON.stringify({ ...result, trustSigned }));
 
 process.exit(result.valid ? 0 : 1);

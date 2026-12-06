@@ -216,7 +216,8 @@ def test_raw_signature_verifies(key):
     trust = trust_map(trust_entry("main", key))
     record = signed_record(key, "main", {"a": 1})
     result = verify_execution_trust_record(record, trust)
-    assert result == {"valid": True, "errors": [], "checks": {"trustRecordHash": True, "signatures": True}}
+    assert {k: result[k] for k in ("valid", "errors", "checks")} == {"valid": True, "errors": [], "checks": {"trustRecordHash": True, "signatures": True}}
+    assert result["correspondence"]["status"] == "not_checked"  # no authorization in this record
 
 
 def test_single_entry_is_accepted_without_a_cutover(key):

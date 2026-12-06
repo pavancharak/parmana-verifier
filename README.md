@@ -123,6 +123,8 @@ Sign the trust file again after every change to it. The verifier refuses the rec
 
 The output also includes a `correspondence` report. It says whether what ran is what was approved. It's checked from the record alone, the same way as the signatures, using the same rules as Parmana's own check.
 
+The report is produced only for a record that verifies. For a record whose signatures or hash fail, `correspondence` is `not_checked` with a reason, whatever the fields say, so a reader who looks at that field alone can't see a `passed` for a refused record. `valid` and the exit code still decide the result.
+
 For each action, the approval recorded in the proof (its unique number, transaction fingerprint, policy fingerprint and permission) is compared with what the action reports it did. Every field must be present and must match. The dispatched content must have the same fingerprint as the approved content. The statuses are:
 
 - `passed`: every field is present and matches the approval.
