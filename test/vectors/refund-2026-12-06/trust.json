@@ -1,0 +1,13 @@
+{
+  "keys": [
+    {
+      "keyId": "default",
+      "algorithm": "ed25519",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyD+NSE/16dAM69O8vWISVi/po7o0z9G9u2hbKNpVdTE=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "sha256:da636ed60d48003d69e48fc8d9c19e409fdbbc9f3e08b1d992c6f781f39f5633",
+      "validFrom": "2026-01-01T00:00:00.000Z",
+      "validUntil": null,
+      "compromised": false
+    }
+  ]
+}

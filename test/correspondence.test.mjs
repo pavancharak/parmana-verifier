@@ -1,5 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { verifyExecutionTrustRecord } from "../src/verify.mjs";
+import { parseTrustPolicy } from "../src/trust.mjs";
 
 import { checkExecutionCorrespondence, checkTrustRecordCorrespondence, correspondenceReport } from "../src/correspondence.mjs";
 
@@ -129,4 +135,20 @@ test("a record that verifies keeps its correspondence result", () => {
     { executionId: "e-1", evidence: { correspondence: correspondence({ dispatchedContentHash: "h-other" }) } },
   ]);
   assert.equal(correspondenceReport(mismatched, { valid: true }).status, "failed");
+});
+
+// Shared vectors: the same refund record and trust file are checked by the Python tests (python/tests/test_correspondence.py).
+const REFUND = join(dirname(fileURLToPath(import.meta.url)), "vectors", "refund-2026-12-06");
+const readJson = (name) => JSON.parse(readFileSync(join(REFUND, name), "utf8"));
+
+test("the genuine refund record verifies and its correspondence passes", () => {
+  const result = verifyExecutionTrustRecord(readJson("record.json"), parseTrustPolicy(readJson("trust.json")).keys);
+  assert.equal(result.valid, true);
+  assert.equal(result.correspondence.status, "passed");
+});
+
+test("the refund record with the amount changed is refused and its correspondence is not passed", () => {
+  const result = verifyExecutionTrustRecord(readJson("record-tampered.json"), parseTrustPolicy(readJson("trust.json")).keys);
+  assert.equal(result.valid, false);
+  assert.equal(result.correspondence.status, "not_checked");
 });

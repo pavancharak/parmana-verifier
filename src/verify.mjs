@@ -32,6 +32,7 @@ import {
   verify as verifySignature,
 } from "node:crypto";
 import { canonicalBytes } from "./canonical.mjs";
+import { correspondenceReport } from "./correspondence.mjs";
 import { fingerprintOfKey } from "./trust.mjs";
 import { parseTimestamp } from "./timestamp.mjs";
 
@@ -71,7 +72,15 @@ export function hybridMessage(record, schemaVersion) {
 // trustKeys is a Map from keyId to a trust entry, as returned by parseTrustSet.
 // options.hybridRequiredFrom is an ISO-8601 UTC timestamp from the trust file
 // (see parseTrustPolicy); records created at or after it need a hybrid envelope.
+// Checks a record and returns the verdict with its correspondence report. The report is computed here, after the
+// verdict, so every caller gets the gated result: "not_checked" for a record that does not verify (see
+// correspondenceReport in correspondence.mjs). `valid` alone decides the exit code.
 export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
+  const result = verifyTrustRecordChecks(record, trustKeys, options);
+  return { ...result, correspondence: correspondenceReport(record, result) };
+}
+
+function verifyTrustRecordChecks(record, trustKeys, options = {}) {
   const errors = [];
 
   if (!isObject(record)) {

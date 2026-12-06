@@ -10,6 +10,7 @@
 
 ## [Unreleased]
 
+- **Library: `verifyExecutionTrustRecord` (Node) and `verify_execution_trust_record` (Python) return a `correspondence` field** with the same gated report the CLI prints. Additive: the existing fields and their values are unchanged. Callers who compared the whole result object need to compare fields instead.
 - **Behaviour change: correspondence is reported only for a record that verifies.** For a record whose signatures or trust-record hash fail, `correspondence` is now `not_checked` with a reason, not the status its fields would give. Before this change a tampered record reported `valid: false` and `correspondence: passed`, so a reader who looked at `correspondence` alone saw a pass. `valid`, the exit code and every other check are unchanged. Both verifiers. Shared rule: `correspondenceReport` (Node, `src/correspondence.mjs`) and `correspondence_report` (Python, `parmana_verifier/correspondence.py`). Found by the 2026-12-06 refund check; issue #53.
 
 ## [5.0.0] - 2026-11-21
