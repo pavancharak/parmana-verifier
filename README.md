@@ -31,7 +31,7 @@ The trust file in the test vectors is not signed, so the command passes `--unsig
 You should see:
 
 ```json
-{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true},"correspondence":{"status":"not_checked","executions":[]}}
+{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null},"trustSigned":false,"correspondence":{"status":"not_checked","executions":[]}}
 ```
 
 The exit code is `0`. This sample is a trimmed test record that doesn't include the approval it was made under. So there is nothing to compare, and the correspondence check (see [Does it match the approval?](#does-it-match-the-approval)) reports `not_checked`. That is not a mismatch. A full record from Parmana includes the approval, and the check runs.
@@ -206,6 +206,7 @@ Records from parmana-core are tested in `test/parmana-core-records.test.mjs` and
 
 - The verifier can only show that a record was signed by the key you saved. It can't show that the key belongs to Parmana. That depends on how you got the key and checked its fingerprint.
 - Every top-level field except `signatures`, `schemaVersion`, `verifications` and `receipts` is covered by the signatures. `verifications` and `receipts` are added after signing, so they are not covered.
+- An embedded execution authorization must verify. If the record embeds one whose signature fails, the record is refused and `checks.authorization` is `false`. A record with no authorization is not refused: core leaves it out for a transaction that never executed, and `checks.authorization` is `null`. A version 2 authorization is also refused when a key that was valid at `authorizedAt` did not sign it (the downgrade guard, D30).
 - The `trustRecordHash` covers six core fields. The signatures cover the whole record, so a change outside those six fields, such as `updatedAt`, is caught by the signatures alone.
 - In single mode, a record has one signature, and the verifier can't tell that a second one was expected. Set `hybridRequiredFrom` in the trust file to require both from a given date. Records created before that date are still accepted with one valid signature.
 - The date window is checked against the record's `createdAt`, not the time it was actually signed. A record with a false `createdAt` is checked against the window for that false date.

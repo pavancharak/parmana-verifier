@@ -61,13 +61,14 @@ A file that breaks any of these rules is rejected as a read error (exit code 2).
 The command prints one line of JSON:
 
 ```json
-{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true},"correspondence":{"status":"not_checked","executions":[]}}
+{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null},"trustSigned":false,"correspondence":{"status":"not_checked","executions":[]}}
 ```
 
 - `valid`: `true` only if every check that ran passed.
 - `errors`: a list of plain-text reasons, empty when valid.
 - `checks.trustRecordHash`: whether the hash matched the six canonical fields.
 - `checks.signatures`: whether the `signatures` array passed the rules in [Hybrid signatures](#hybrid-signatures), including the cutover.
+- `checks.authorization`: whether the embedded execution authorization's own signature verifies. `true` or `false` when the record embeds one; `null` when it has none. See [Execution authorization](#execution-authorization-d29).
 - `correspondence`: a separate report on whether what was dispatched is what was authorized. It does not change `valid` or the exit code. See the README.
 
 If the record is not a JSON object, the result is `{"valid":false,"errors":["record must be a JSON object"],"checks":{}}`.
@@ -132,3 +133,21 @@ The input is an object with a `records` list, the decision records in order, and
 The output is one line of JSON. `valid` is true only if the chain and the outcome, when present, are valid. Exit codes are as for `verify`.
 
 These checks do not evaluate a policy, do not confirm a source's answer, and do not confirm that anything was released.
+
+## Execution authorization (D29)
+
+A record can embed the execution authorization that core issued for the transaction. The record's signatures cover the authorization as a field, but the authorization has its own signature, and the verifier checks that too.
+
+- Version 1 authorizations carry `keyId`, `algorithm` and `signature` on the envelope, beside `payload`. The key is selected by `keyId` and must be trusted for that algorithm.
+- Version 2 authorizations carry a `signatures` array of entries, as a trust record does. Every entry is verified under its trusted key.
+- Both sign the canonical bytes of `payload`. Each key must be trusted, not compromised, inside its validity window at `authorizedAt`, and match its pinned fingerprint.
+- Version 2 applies the downgrade guard (decision D30): every trusted key valid at `authorizedAt` must have signed. Version 1 has one signature by design and gets no guard.
+
+The record verdict depends on this check:
+
+- An embedded authorization that fails refuses the record, and the reason is listed as `authorization: ...`.
+- A record with no authorization is not refused. Core leaves the field out for a transaction that never reached execution, so `checks.authorization` is `null`.
+
+The check is also exported on its own as `verifyAuthorizationSignature` (Node) and `verify_authorization_signature` (Python).
+
+Not checked offline by this verifier: approvals, step-up authorizations and source answers.

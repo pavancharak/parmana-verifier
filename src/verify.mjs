@@ -147,10 +147,23 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
     signaturesValid = false;
   }
 
+  // An embedded execution authorization must verify (D29). A record with none is not refused: core
+  // leaves it out for a transaction that never reached execution (a policy rejection), so the check is
+  // reported as null, meaning not checked. When one is present, it must verify.
+  let authorizationValid = null;
+
+  if (record.authorization !== undefined && record.authorization !== null) {
+    const authorization = verifyAuthorizationSignature(record.authorization, trustKeys);
+    authorizationValid = authorization.valid;
+    for (const error of authorization.errors) {
+      errors.push(`authorization: ${error}`);
+    }
+  }
+
   return {
-    valid: hashValid && signaturesValid,
+    valid: hashValid && signaturesValid && authorizationValid !== false,
     errors,
-    checks: { trustRecordHash: hashValid, signatures: signaturesValid },
+    checks: { trustRecordHash: hashValid, signatures: signaturesValid, authorization: authorizationValid },
   };
 }
 
@@ -339,4 +352,67 @@ function isSignatureEntry(value) {
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Verifies the signature on an execution authorization (D29). An authorization
+ * is embedded in an Execution Trust Record. The record's whole-record signature
+ * does not cover the authorization's own signature, so this check is separate.
+ *
+ * Version 1: one signature, with keyId and algorithm on the envelope. Those two
+ * fields are not signed; the key is selected by keyId, and must be trusted for
+ * that algorithm, so relabelling them selects a different key and fails.
+ *
+ * Version 2: a signatures array. Every entry is verified under its trusted key,
+ * as a trust record entry is.
+ *
+ * Both versions sign the canonical bytes of the payload. Each key must be
+ * trusted, not compromised, inside its validity window at the payload's
+ * authorizedAt, and match its pinned fingerprint. Version 2 also applies the
+ * downgrade guard: every key required at authorizedAt must have signed.
+ *
+ * Returns { valid, version, errors }. Nothing here changes the record verdict
+ * of verifyExecutionTrustRecord.
+ */
+export function verifyAuthorizationSignature(authorization, trustKeys) {
+  const errors = [];
+  const payload = authorization?.payload;
+
+  if (!isObject(payload) || typeof payload.authorizedAt !== "string") {
+    return { valid: false, version: undefined, errors: ["authorization has no payload with an authorizedAt time."] };
+  }
+
+  const message = canonicalBytes(payload);
+  const context = { trustKeys, createdAt: payload.authorizedAt };
+
+  if (payload.version === 1) {
+    if (typeof authorization.keyId !== "string" || typeof authorization.algorithm !== "string" || typeof authorization.signature !== "string") {
+      errors.push("version 1 authorization needs keyId, algorithm and signature.");
+      return { valid: false, version: 1, errors };
+    }
+
+    const entry = { algorithm: authorization.algorithm, keyId: authorization.keyId, signature: authorization.signature };
+    const valid = verifyEntry(entry, message, context, errors);
+    return { valid, version: 1, errors };
+  }
+
+  if (payload.version === 2) {
+    let valid = verifyEnvelope(authorization.signatures, message, context, errors);
+
+    // Downgrade guard (decision D30), as for trust records: every trusted key valid at authorizedAt
+    // must have signed. The signatures array is not covered by the signatures, so an entry could
+    // otherwise be removed. Version 1 has one signature by design and gets no guard.
+    if (valid) {
+      for (const keyId of missingRequiredSigners(authorization.signatures, context)) {
+        errors.push(
+          `keyId "${keyId}" was valid when the authorization was signed but did not sign it (downgrade guard, decision D30).`,
+        );
+        valid = false;
+      }
+    }
+
+    return { valid, version: 2, errors };
+  }
+
+  return { valid: false, version: payload.version, errors: [`unsupported authorization payload version ${String(payload.version)}.`] };
 }
