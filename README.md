@@ -234,7 +234,7 @@ Each report is listed once, here. Start with the question you have.
 
 **Releases**
 
-- **Current version:** `@parmana/verifier` 5.0.0 on npm (published 21 November 2026) and `parmana-verifier` 5.0.0 on PyPI. The previous release, 2.0.3, was published 15 November 2026 from commit `4068278`.
+- **Current version:** `@parmana/verifier` 6.0.0 on npm (published 4 December 2026) and `parmana-verifier` 6.0.0 on PyPI. The previous release, 5.0.0, was published 21 November 2026.
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md) lists every change to the record formats and the command-line tool.
 - **Release process:** [RELEASING.md](RELEASING.md) describes how a release is built, checked and published.
 
@@ -252,7 +252,7 @@ New posts come out regularly, so check the blog for updates.
 
 ## Status
 
-This is version 5.0.0, published 21 November 2026 on npm and PyPI. Each change to the record formats or the command-line tool is listed in [CHANGELOG.md](CHANGELOG.md).
+The current release is version 6.0.0, published 4 December 2026 on npm and PyPI. Each change to the record formats or the command-line tool is listed in [CHANGELOG.md](CHANGELOG.md). Changes after 6.0.0 are under `[Unreleased]` there, including the check of an embedded execution authorization (D29), which 6.0.0 does not have.
 
 On 29 October 2026, on Node 24.22.1 and Windows PowerShell, the two quick-start commands above gave the output shown, with exit codes `0` and `1`. The release process builds the packages, records their fingerprints, and attaches build provenance. See [RELEASING.md](RELEASING.md) for the steps.
 
