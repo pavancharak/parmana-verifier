@@ -14,7 +14,7 @@ const record = {
   trustRecordId: "tr_build_1",
   businessTransactionId: "bt_build_1",
   transaction: { amount: 2500, currency: "INR", payee: "vendor-7" },
-  authorization: { decision: "allow", policyVersion: "v3" },
+  // No authorization: an absent one is not checked. A real record embeds the signed authorization from core.
   overrides: [],
   executions: [{ executionId: "ex_1", status: "succeeded" }],
   createdAt: "2026-03-01T09:30:00.000Z",

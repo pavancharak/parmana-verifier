@@ -17,7 +17,7 @@ function signedRecord(createdAt) {
       trustRecordId: "tr_example_03",
       businessTransactionId: "bt_example_03",
       transaction: { amount: 100, currency: "INR" },
-      authorization: { decision: "allow" },
+      // No authorization: core leaves it out for a transaction that never executed, and an absent one is not checked.
       overrides: [],
       executions: [],
       createdAt,
