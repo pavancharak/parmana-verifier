@@ -6,7 +6,10 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { canonicalBytes } from "../src/canonical.mjs";
 import { keyFingerprint, parseTrustSet } from "../src/trust.mjs";
-import { canonicalTrustRecord, verifyExecutionTrustRecord } from "../src/verify.mjs";
+import {
+  canonicalTrustRecord,
+  verifyExecutionTrustRecord,
+} from "../src/verify.mjs";
 import { heading, signRecordV3 } from "./shared.mjs";
 
 heading("1. The fields that the hash covers");
@@ -32,8 +35,12 @@ heading("3. Hash and sign the whole record");
 const key = generateKeyPairSync("ed25519");
 signRecordV3(record, key.privateKey, "build-key");
 console.log(`trustRecordHash ${record.trustRecordHash}`);
-console.log(`signatures[0]   ${record.signatures[0].signature.slice(0, 32)}...`);
-console.log(`hash check on the seven fields: ${createHash("sha256").update(bytes).digest("hex") === record.trustRecordHash ? "matches" : "differs"}`);
+console.log(
+  `signatures[0]   ${record.signatures[0].signature.slice(0, 32)}...`,
+);
+console.log(
+  `hash check on the seven fields: ${createHash("sha256").update(bytes).digest("hex") === record.trustRecordHash ? "matches" : "differs"}`,
+);
 
 heading("4. Pin the key and verify");
 const publicPem = key.publicKey.export({ type: "spki", format: "pem" });
@@ -56,6 +63,10 @@ console.log(result.valid ? "VALID" : `INVALID: ${result.errors.join(" ")}`);
 heading("5. Change one field");
 record.transaction.amount = 99999;
 const after = verifyExecutionTrustRecord(record, trust);
-console.log(after.valid ? "VALID (unexpected)" : "INVALID, as expected: the hash and the signature no longer match.");
+console.log(
+  after.valid
+    ? "VALID (unexpected)"
+    : "INVALID, as expected: the hash and the signature no longer match.",
+);
 
 process.exitCode = result.valid && !after.valid ? 0 : 1;
