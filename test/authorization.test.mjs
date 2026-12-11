@@ -126,3 +126,43 @@ test("an authorization without a payload is refused", () => {
   const result = verifyAuthorizationSignature({}, trustV1);
   assert.equal(result.valid, false);
 });
+
+// D29: an embedded execution authorization is checked as part of the record verdict.
+import { makeKeyPair, makeRecord, trustEntry } from "./helpers.mjs";
+import { verifyExecutionTrustRecord } from "../src/verify.mjs";
+
+// Before the authorization key's validFrom (2026-01-01), so that key is not a required signer.
+const RECORD_CREATED = "2025-06-01T00:00:00.000Z";
+
+function recordWith(authorization) {
+  const key = makeKeyPair();
+  const trust = parseTrustSet({
+    keys: [trustEntry("rec-key", "ed25519", key, { validFrom: "2025-01-01T00:00:00.000Z" }), ...v1.trustKeys],
+  });
+  const record = makeRecord({ createdAt: RECORD_CREATED, updatedAt: RECORD_CREATED, authorization }, key, "rec-key");
+  return { record, trust };
+}
+
+test("a record with a valid embedded authorization is valid, and reports the check", () => {
+  const { record, trust } = recordWith(v1.authorization);
+  const result = verifyExecutionTrustRecord(record, trust);
+  assert.equal(result.valid, true, result.errors.join("\n"));
+  assert.equal(result.checks.authorization, true);
+});
+
+test("a record whose embedded authorization fails is refused, and says why", () => {
+  const tampered = clone(v1.authorization);
+  tampered.payload.policyName = "policy-other";
+  const { record, trust } = recordWith(tampered);
+  const result = verifyExecutionTrustRecord(record, trust);
+  assert.equal(result.valid, false);
+  assert.equal(result.checks.authorization, false);
+  assert.match(result.errors.join("\n"), /authorization: signature verification failed/);
+});
+
+test("a record with no embedded authorization is not refused for it", () => {
+  const { record, trust } = recordWith(undefined);
+  const result = verifyExecutionTrustRecord(record, trust);
+  assert.equal(result.valid, true, result.errors.join("\n"));
+  assert.equal(result.checks.authorization, null);
+});

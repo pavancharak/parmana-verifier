@@ -139,10 +139,19 @@ def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None)
         )
         signatures_valid = False
 
+    # An embedded execution authorization must verify (D29). A record with none is not refused: core leaves
+    # it out for a transaction that never reached execution, so the check is reported as None (not checked).
+    authorization_valid = None
+
+    if record.get("authorization") is not None:
+        authorization = verify_authorization_signature(record["authorization"], trust_keys)
+        authorization_valid = authorization["valid"]
+        errors.extend(f"authorization: {error}" for error in authorization["errors"])
+
     return {
-        "valid": bool(hash_valid and signatures_valid),
+        "valid": bool(hash_valid and signatures_valid and authorization_valid is not False),
         "errors": errors,
-        "checks": {"trustRecordHash": hash_valid, "signatures": signatures_valid},
+        "checks": {"trustRecordHash": hash_valid, "signatures": signatures_valid, "authorization": authorization_valid},
     }
 
 

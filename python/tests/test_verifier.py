@@ -1,4 +1,5 @@
 import base64
+import copy
 import hashlib
 import json
 import re
@@ -41,20 +42,22 @@ def trust_entry(key_id, private_key, **overrides):
     return entry
 
 
-def signed_record(private_key, key_id, body, created="2026-06-01T12:00:00.000Z", mode="raw"):
+def signed_record(private_key, key_id, body, created="2026-06-01T12:00:00.000Z", mode="raw", authorization=None):
     """A schema version 3 record with one Ed25519 entry, signed over the whole-record message."""
     record = {
         "hashAlgorithm": "sha256",
         "trustRecordId": "tr-1",
         "businessTransactionId": "btx-1",
         "transaction": body,
-        "authorization": {"approvedBy": "ana"},
+        # No authorization: a record without one is not checked for it.
         "overrides": None,
         "executions": [{"n": 1}],
         "createdAt": created,
         "updatedAt": created,
         "schemaVersion": 3,
     }
+    if authorization is not None:
+        record["authorization"] = authorization
     record["trustRecordHash"] = hashlib.sha256(canonical_bytes(canonical_trust_record(record))).hexdigest()
     message = hybrid_message(record)
     signed = message if mode == "raw" else PREFIX + hashlib.sha512(message).digest()
@@ -79,7 +82,7 @@ def test_server_signed_v3_hybrid_record_verifies():
     trust = parse_trust_policy(load("trust-v3-hybrid.json"))
     result = verify_execution_trust_record(record, trust.keys, trust.hybrid_required_from)
     assert result["valid"] is True, result["errors"]
-    assert result["checks"] == {"trustRecordHash": True, "signatures": True}
+    assert result["checks"] == {"trustRecordHash": True, "signatures": True, "authorization": None}
 
 
 def test_server_signed_v3_single_record_verifies_with_one_entry():
@@ -104,7 +107,7 @@ def test_changed_updated_at_is_caught_by_the_signatures_alone():
     record["updatedAt"] = "2026-02-01T00:00:00.000Z"
     trust = parse_trust_policy(load("trust-v3-hybrid.json"))
     result = verify_execution_trust_record(record, trust.keys, trust.hybrid_required_from)
-    assert result["checks"] == {"trustRecordHash": True, "signatures": False}
+    assert result["checks"] == {"trustRecordHash": True, "signatures": False, "authorization": None}
 
 
 def test_server_signed_record_with_a_field_added_after_signing_is_rejected():
@@ -216,7 +219,7 @@ def test_raw_signature_verifies(key):
     trust = trust_map(trust_entry("main", key))
     record = signed_record(key, "main", {"a": 1})
     result = verify_execution_trust_record(record, trust)
-    assert result == {"valid": True, "errors": [], "checks": {"trustRecordHash": True, "signatures": True}}
+    assert result == {"valid": True, "errors": [], "checks": {"trustRecordHash": True, "signatures": True, "authorization": None}}
 
 
 def test_single_entry_is_accepted_without_a_cutover(key):
@@ -258,3 +261,33 @@ def test_compromised_key_is_rejected(key):
     trust = trust_map(trust_entry("main", key, compromised=True))
     record = signed_record(key, "main", {"a": 1})
     assert verify_execution_trust_record(record, trust)["valid"] is False
+
+
+# D29: an embedded execution authorization is checked as part of the record verdict.
+AUTH_VECTOR = json.loads((VECTORS / "authorization-v1.json").read_text())
+RECORD_CREATED = "2025-06-01T00:00:00.000Z"  # before the authorization key's validFrom, so that key is not a required signer
+
+
+def _record_with_authorization(authorization):
+    key = Ed25519PrivateKey.generate()
+    trust = trust_map(trust_entry("rec-key", key, validFrom="2025-01-01T00:00:00.000Z"))
+    trust.update(parse_trust_policy({"keys": AUTH_VECTOR["trustKeys"]}).keys)
+    record = signed_record(key, "rec-key", {"a": 1}, created=RECORD_CREATED, authorization=authorization)
+    return record, trust
+
+
+def test_a_valid_embedded_authorization_is_valid_and_reported():
+    record, trust = _record_with_authorization(AUTH_VECTOR["authorization"])
+    result = verify_execution_trust_record(record, trust)
+    assert result["valid"] is True, result["errors"]
+    assert result["checks"]["authorization"] is True
+
+
+def test_a_failing_embedded_authorization_refuses_the_record_and_says_why():
+    tampered = copy.deepcopy(AUTH_VECTOR["authorization"])
+    tampered["payload"]["policyName"] = "policy-other"
+    record, trust = _record_with_authorization(tampered)
+    result = verify_execution_trust_record(record, trust)
+    assert result["valid"] is False
+    assert result["checks"]["authorization"] is False
+    assert any(e.startswith("authorization: signature verification failed") for e in result["errors"])

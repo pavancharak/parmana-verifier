@@ -147,10 +147,23 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
     signaturesValid = false;
   }
 
+  // An embedded execution authorization must verify (D29). A record with none is not refused: core
+  // leaves it out for a transaction that never reached execution (a policy rejection), so the check is
+  // reported as null, meaning not checked. When one is present, it must verify.
+  let authorizationValid = null;
+
+  if (record.authorization !== undefined && record.authorization !== null) {
+    const authorization = verifyAuthorizationSignature(record.authorization, trustKeys);
+    authorizationValid = authorization.valid;
+    for (const error of authorization.errors) {
+      errors.push(`authorization: ${error}`);
+    }
+  }
+
   return {
-    valid: hashValid && signaturesValid,
+    valid: hashValid && signaturesValid && authorizationValid !== false,
     errors,
-    checks: { trustRecordHash: hashValid, signatures: signaturesValid },
+    checks: { trustRecordHash: hashValid, signatures: signaturesValid, authorization: authorizationValid },
   };
 }
 
