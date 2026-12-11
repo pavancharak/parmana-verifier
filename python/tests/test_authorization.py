@@ -114,10 +114,13 @@ def test_version_2_entry_with_another_entrys_signature_is_refused():
 
 @ML_DSA
 def test_known_gap_removing_one_version_2_entry_still_verifies():
-    # Recorded, not endorsed: the downgrade guard that trust records apply is not applied to authorizations yet.
-    authorization = copy.deepcopy(V2["authorization"])
-    authorization["signatures"] = [authorization["signatures"][0]]
-    assert verify_authorization_signature(authorization, trust(V2))["valid"] is True
+    # The downgrade guard (D30): removing either entry leaves a required key unsigned, so it is refused.
+    for kept in (0, 1):
+        authorization = copy.deepcopy(V2["authorization"])
+        authorization["signatures"] = [authorization["signatures"][kept]]
+        result = verify_authorization_signature(authorization, trust(V2))
+        assert result["valid"] is False
+        assert "downgrade guard, decision D30" in "\n".join(result["errors"])
 
 
 def test_unsupported_payload_version_is_refused():

@@ -104,14 +104,20 @@ test("a version 2 authorization with an entry's signature replaced by another en
 });
 
 // Known gap, recorded here so it is visible: an authorization's signatures array
-// is not itself covered by its signatures, and the downgrade guard that trust
-// records apply (every key required at creation must sign) is not applied to
-// authorizations yet. Removing one of two valid entries still verifies.
-test("KNOWN GAP: removing one entry from a version 2 authorization still verifies", { skip: !mlDsaSupported && "needs ml-dsa-65" }, () => {
-  const authorization = clone(v2.authorization);
-  authorization.signatures = [authorization.signatures[0]];
-  const result = verifyAuthorizationSignature(authorization, trustV2);
-  assert.equal(result.valid, true);
+// is not itself covered by its signatures. The downgrade guard (D30) refuses an
+// authorization where a key required at authorizedAt did not sign.
+test("a version 2 authorization with one entry removed is refused (downgrade guard, D30)", { skip: !mlDsaSupported && "needs ml-dsa-65" }, () => {
+  for (const kept of [0, 1]) {
+    const authorization = clone(v2.authorization);
+    authorization.signatures = [authorization.signatures[kept]];
+    const result = verifyAuthorizationSignature(authorization, trustV2);
+    assert.equal(result.valid, false);
+    assert.match(result.errors.join("\n"), /did not sign it \(downgrade guard, decision D30\)/);
+  }
+});
+
+test("a version 2 authorization with both entries still verifies under the guard", { skip: !mlDsaSupported && "needs ml-dsa-65" }, () => {
+  assert.equal(verifyAuthorizationSignature(v2.authorization, trustV2).valid, true);
 });
 
 test("an unsupported payload version is refused", () => {

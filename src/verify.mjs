@@ -368,7 +368,8 @@ function isObject(value) {
  *
  * Both versions sign the canonical bytes of the payload. Each key must be
  * trusted, not compromised, inside its validity window at the payload's
- * authorizedAt, and match its pinned fingerprint.
+ * authorizedAt, and match its pinned fingerprint. Version 2 also applies the
+ * downgrade guard: every key required at authorizedAt must have signed.
  *
  * Returns { valid, version, errors }. Nothing here changes the record verdict
  * of verifyExecutionTrustRecord.
@@ -396,7 +397,20 @@ export function verifyAuthorizationSignature(authorization, trustKeys) {
   }
 
   if (payload.version === 2) {
-    const valid = verifyEnvelope(authorization.signatures, message, context, errors);
+    let valid = verifyEnvelope(authorization.signatures, message, context, errors);
+
+    // Downgrade guard (decision D30), as for trust records: every trusted key valid at authorizedAt
+    // must have signed. The signatures array is not covered by the signatures, so an entry could
+    // otherwise be removed. Version 1 has one signature by design and gets no guard.
+    if (valid) {
+      for (const keyId of missingRequiredSigners(authorization.signatures, context)) {
+        errors.push(
+          `keyId "${keyId}" was valid when the authorization was signed but did not sign it (downgrade guard, decision D30).`,
+        );
+        valid = false;
+      }
+    }
+
     return { valid, version: 2, errors };
   }
 

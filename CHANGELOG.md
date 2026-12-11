@@ -12,7 +12,8 @@
 
 - **Breaking (D29): an embedded execution authorization must verify.** If a record embeds an authorization whose signature fails, the record is refused, the reason is listed as `authorization: ...`, and `checks.authorization` is `false`. A record with no authorization is not refused, because core leaves it out for a transaction that never executed; its `checks.authorization` is `null`. Result objects gain the `checks.authorization` field.
 - **Added: `verifyAuthorizationSignature` (Node) and `verify_authorization_signature` (Python).** They check an authorization's signature for version 1 (one signature) and version 2 (a signatures array). Each key must be trusted, not compromised, inside its window at `authorizedAt`, and match its pinned fingerprint.
-- **Changed: the downgrade-guard vectors are regenerated** by `scripts/generate-downgrade-vectors.mjs`, without the placeholder authorization they carried. The test record helpers no longer embed one either. Known gap, recorded by a test: removing one entry from a version 2 authorization still verifies.
+- **Added: the downgrade guard (D30) for version 2 authorizations.** A key that was valid at `authorizedAt` must sign, so removing an entry from a version 2 authorization is refused. Version 1 has one signature and gets no guard.
+- **Changed: the downgrade-guard vectors are regenerated** by `scripts/generate-downgrade-vectors.mjs`, without the placeholder authorization they carried. The test record helpers no longer embed one either.
 
 ## [5.0.0] - 2026-11-21
 

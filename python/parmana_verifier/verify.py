@@ -335,7 +335,18 @@ def verify_authorization_signature(authorization, trust_keys):
         return {"valid": valid, "version": 1, "errors": errors}
 
     if type(version) is int and version == 2:
-        valid = _verify_envelope(authorization.get("signatures"), message, context, errors)
+        signatures = authorization.get("signatures")
+        valid = _verify_envelope(signatures, message, context, errors)
+
+        # Downgrade guard (decision D30), as for trust records: every key required at authorizedAt must
+        # have signed. Version 1 has one signature by design and gets no guard.
+        if valid:
+            for key_id in _missing_required_signers(signatures, context):
+                errors.append(
+                    f'keyId "{key_id}" was valid when the authorization was signed but did not sign it (downgrade guard, decision D30).'
+                )
+                valid = False
+
         return {"valid": valid, "version": 2, "errors": errors}
 
     return {"valid": False, "version": version, "errors": [f"unsupported authorization payload version {version}."]}
