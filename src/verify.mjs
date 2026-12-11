@@ -340,3 +340,52 @@ function isSignatureEntry(value) {
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+
+/**
+ * Verifies the signature on an execution authorization (D29). An authorization
+ * is embedded in an Execution Trust Record. The record's whole-record signature
+ * does not cover the authorization's own signature, so this check is separate.
+ *
+ * Version 1: one signature, with keyId and algorithm on the envelope. Those two
+ * fields are not signed; the key is selected by keyId, and must be trusted for
+ * that algorithm, so relabelling them selects a different key and fails.
+ *
+ * Version 2: a signatures array. Every entry is verified under its trusted key,
+ * as a trust record entry is.
+ *
+ * Both versions sign the canonical bytes of the payload. Each key must be
+ * trusted, not compromised, inside its validity window at the payload's
+ * authorizedAt, and match its pinned fingerprint.
+ *
+ * Returns { valid, version, errors }. Nothing here changes the record verdict
+ * of verifyExecutionTrustRecord.
+ */
+export function verifyAuthorizationSignature(authorization, trustKeys) {
+  const errors = [];
+  const payload = authorization?.payload;
+
+  if (!isObject(payload) || typeof payload.authorizedAt !== "string") {
+    return { valid: false, version: undefined, errors: ["authorization has no payload with an authorizedAt time."] };
+  }
+
+  const message = canonicalBytes(payload);
+  const context = { trustKeys, createdAt: payload.authorizedAt };
+
+  if (payload.version === 1) {
+    if (typeof authorization.keyId !== "string" || typeof authorization.algorithm !== "string" || typeof authorization.signature !== "string") {
+      errors.push("version 1 authorization needs keyId, algorithm and signature.");
+      return { valid: false, version: 1, errors };
+    }
+
+    const entry = { algorithm: authorization.algorithm, keyId: authorization.keyId, signature: authorization.signature };
+    const valid = verifyEntry(entry, message, context, errors);
+    return { valid, version: 1, errors };
+  }
+
+  if (payload.version === 2) {
+    const valid = verifyEnvelope(authorization.signatures, message, context, errors);
+    return { valid, version: 2, errors };
+  }
+
+  return { valid: false, version: payload.version, errors: [`unsupported authorization payload version ${String(payload.version)}.`] };
+}

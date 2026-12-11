@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+- **Added: offline check of the execution authorization signature (D29).** `verifyAuthorizationSignature` in Node and `verify_authorization_signature` in Python check the signature on an authorization embedded in a trust record, for version 1 (one signature) and version 2 (a `signatures` array). Each key must be trusted, not compromised, inside its window at `authorizedAt`, and match its pinned fingerprint. It is a separate function: the record verdict of `verifyExecutionTrustRecord` is unchanged. Known gap, recorded by a test: removing one entry from a version 2 authorization still verifies, because the downgrade guard is not applied to authorizations yet.
+
 ## [5.0.0] - 2026-11-21
 
 - **Breaking (decision D24): schema version 3 only.** Both verifiers accept only `schemaVersion` 3. Records with `schemaVersion` 2, or with none, are refused before any signature is read. The legacy top-level `signature` field is no longer read, and the `value` name of a signature entry is no longer accepted. No customer or vendor received an earlier record, so there is no migration path.

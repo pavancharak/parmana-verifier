@@ -294,3 +294,39 @@ def _is_signature_entry(value):
 def result_to_json(result):
     """Serialize a result the way the Node CLI prints it (no spaces, UTF-8)."""
     return json.dumps(result, separators=(",", ":"), ensure_ascii=False)
+
+
+def verify_authorization_signature(authorization, trust_keys):
+    """Verifies the signature on an execution authorization embedded in a trust record (D29).
+
+    Mirrors verifyAuthorizationSignature in src/verify.mjs. Version 1: one signature with keyId and
+    algorithm on the envelope (not signed; the key is selected by keyId and must be trusted for that
+    algorithm). Version 2: a signatures array, every entry verified under its trusted key. Both sign the
+    canonical bytes of the payload. Returns a dict with valid, version and errors. The record verdict of
+    verify_execution_trust_record is not changed by this.
+    """
+    errors = []
+    payload = authorization.get("payload") if isinstance(authorization, dict) else None
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("authorizedAt"), str):
+        return {"valid": False, "version": None, "errors": ["authorization has no payload with an authorizedAt time."]}
+
+    message = canonical_bytes(payload)
+    context = _Context(trust_keys, payload["authorizedAt"])
+    version = payload.get("version")
+
+    # type(...) is int: in Python True == 1, and a JSON true must not pass as version 1.
+    if type(version) is int and version == 1:
+        if not all(isinstance(authorization.get(field), str) for field in ("keyId", "algorithm", "signature")):
+            errors.append("version 1 authorization needs keyId, algorithm and signature.")
+            return {"valid": False, "version": 1, "errors": errors}
+
+        entry = {"algorithm": authorization["algorithm"], "keyId": authorization["keyId"], "signature": authorization["signature"]}
+        valid = _verify_entry(entry, message, context, errors)
+        return {"valid": valid, "version": 1, "errors": errors}
+
+    if type(version) is int and version == 2:
+        valid = _verify_envelope(authorization.get("signatures"), message, context, errors)
+        return {"valid": valid, "version": 2, "errors": errors}
+
+    return {"valid": False, "version": version, "errors": [f"unsupported authorization payload version {version}."]}
