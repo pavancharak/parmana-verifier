@@ -1,13 +1,15 @@
 """Trust-file signing (decision D30), matching src/trust-signature.mjs.
 
-A trust file is trusted only with a detached Ed25519 signature over its exact bytes, in
-`<trust>.sig`, made by the key given as the trust anchor. The anchor is supplied by the operator,
-outside the trust file, so changing the file alone cannot change which keys it trusts.
+A trust file is trusted only with a detached signature over its exact bytes, in `<trust>.sig`,
+made by the key given as the trust anchor. The anchor may be any registered algorithm (see algorithms.py).
+The anchor is supplied by the operator, outside the trust file, so changing the file alone cannot change
+which keys it trusts.
 """
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+from .algorithms import signature_algorithm_names, trust_anchor_algorithm
 
 TRUST_SIGNATURE_SUFFIX = ".sig"
 
@@ -19,8 +21,11 @@ def verify_trust_file_signature(trust_bytes, signature_bytes, anchor_pem):
     except (ValueError, TypeError):
         return {"valid": False, "reason": "the trust anchor is not a valid PEM public key."}
 
-    if not isinstance(anchor, Ed25519PublicKey):
-        return {"valid": False, "reason": "the trust anchor must be an Ed25519 public key."}
+    algorithm = trust_anchor_algorithm(anchor)
+
+    if algorithm is None or not algorithm.available:
+        names = ", ".join(signature_algorithm_names())
+        return {"valid": False, "reason": f"the trust anchor must be a public key of a supported algorithm: {names}."}
 
     try:
         anchor.verify(signature_bytes, trust_bytes)

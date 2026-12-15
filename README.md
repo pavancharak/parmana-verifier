@@ -117,7 +117,7 @@ openssl pkey -in trust-signing.key -pubout -out trust-anchor.pem
 openssl pkeyutl -sign -rawin -inkey trust-signing.key -in trust.json -out trust.json.sig
 ```
 
-Sign the trust file again after every change to it. The verifier refuses the record (exit `2`) if the signature is missing, doesn't verify, or the anchor isn't an Ed25519 public key. `--unsigned-trust` skips the check. Use it only for local tests. The verifier prints a warning and reports `trustSigned: false`.
+Sign the trust file again after every change to it. The verifier refuses the record (exit `2`) if the signature is missing, doesn't verify, or the anchor is not a public key of a supported algorithm (`ed25519` or `ml-dsa-65`). `--unsigned-trust` skips the check. Use it only for local tests. The verifier prints a warning and reports `trustSigned: false`.
 
 ## Does it match the approval?
 

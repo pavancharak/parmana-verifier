@@ -11,7 +11,9 @@
 import { createHash, createPublicKey } from "node:crypto";
 import { parseTimestamp } from "./timestamp.mjs";
 
-export const ALGORITHM_NAMES = ["ed25519", "ml-dsa-65"];
+import { signatureAlgorithm, signatureAlgorithmNames } from "./algorithms.mjs";
+
+export const ALGORITHM_NAMES = signatureAlgorithmNames();
 
 export function keyFingerprint(publicKeyPem) {
   return fingerprintOfKey(createPublicKey(publicKeyPem));
@@ -78,7 +80,7 @@ export function parseTrustPolicy(document) {
       throw new Error(`duplicate keyId "${entry.keyId}"`);
     }
 
-    if (!ALGORITHM_NAMES.includes(entry.algorithm)) {
+    if (!signatureAlgorithm(entry.algorithm)) {
       throw new Error(`${at}.algorithm must be one of ${ALGORITHM_NAMES.join(", ")}`);
     }
 

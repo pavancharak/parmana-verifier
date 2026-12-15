@@ -6,7 +6,7 @@
 
 verify exits 0 when the record is valid, 1 when it is invalid, and 2 for a
 usage, read or trust-file error. The trust file must be signed: <trust.json>.sig
-is a detached Ed25519 signature over its exact bytes, made by the trust anchor
+is a detached signature over its exact bytes, made by the trust anchor
 (decision D30). --unsigned-trust skips that check and says so. key-fingerprint prints the "sha256:..." value to pin in a
 trust file.
 """
