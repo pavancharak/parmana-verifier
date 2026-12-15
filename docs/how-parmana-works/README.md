@@ -5,3 +5,4 @@ A new book, written chapter by chapter as the owner specifies. The existing book
 ## Chapters
 
 1. [How a request reaches Parmana](01-how-a-request-reaches-parmana.md)
+2. [Declare, release and the runtime](02-declare-release-and-the-runtime.md)
