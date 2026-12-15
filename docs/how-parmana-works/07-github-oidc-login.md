@@ -9,6 +9,7 @@ Chapter 4 explained how a caller presents a static API key, which Parmana checks
 - **One caller only.** The identity it produces is fixed in code: the kill-switch probe, with the capability `kill-switch:probe`. It does not log in any other caller.
 - **Design status: a draft.** `docs/internal/designs/PROBE-OIDC-AUTH.md` is headed "Draft for maintainer review. Not approved. No code has been written." That header is out of date, because the code exists. Its amendment dated 2026-12-01 is current. Its rollout plan says the static key stays until phase 5 has been completed. I did not check the production environment or the probe workflow, so this chapter does not say whether phase 5 has happened.
 - **Comment out of date.** The doc comment on `GitHubOidcAuthenticator` says "Not wired into production yet." The bootstrap code does wire it when the flag is on. Treat the code as the source of truth.
+- **Probe in this repository.** The probe workflow in parmana-core still uses the static key (section 10). Nothing in the repository makes the probe use OIDC yet.
 
 ## 2. Why it exists
 
@@ -106,4 +107,5 @@ From the design's open questions and risks, the points that bear on this path ar
 
 - The static-key path. Chapter 4 covers it.
 - The probe's behaviour and the kill switch itself. ADR-0017 records the kill switch.
-- The workflow file `kill-switch-probe.yml`. I did not read it, so this chapter does not say which credential it uses today.
+- The workflow file `kill-switch-probe.yml`. Read in parmana-core: it still sends the static key, `Authorization: Bearer $PARMANA_PROBE_KEY`, from the repository secret of that name, and it does not request an OIDC token. So in this repository the probe is not on OIDC.
+- The production settings. I did not have access to them, so I cannot say whether `PARMANA_PROBE_OIDC_ENABLED` is set in production. The runbook `docs/internal/runbooks/ENV-VARIABLE-REFERENCE.md` documents the variable, and the repository does not record its production value.

@@ -134,4 +134,4 @@ If the answer passes, the adapter returns `success`, and records `result`, `exec
 
 - How the approvals that appear in `approvedBy` are created and checked. Chapter 6 covers that.
 - The Execution Intent that Parmana writes before the release, and the statuses that follow. Chapter 2 introduces the statuses, and ADR-0012 records the design.
-- ADR-0013's last step, a live check against a deployed example endpoint, before its claim is made. I did not check whether that check has been recorded.
+- ADR-0013's last step, the live check against a deployed example endpoint. It is recorded: `examples/live-checks/external-connector/README.md` gives the result "passed" for 2026-10-01, against an example endpoint deployed as a Vercel project. `docs/internal/REMAINING-WORK.md` records the same pass, and that the check found G-84, an approved request taking 24 to 32 seconds. Gap G-133 is separate and still open: `docs/internal/VERIFICATION-GAPS.md` records that there has been no live run between parmana-core and parmana-connect.

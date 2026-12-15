@@ -63,7 +63,17 @@ The nonce is checked last, and it is the only step with a side effect. An approv
 
 An approval reaches the release through the request's signals. Parmana does not take it on the caller's word. The gateway reads the approvals from the request's signals only after `signalsStillCurrent` is true (`releaseApprovals`, in `packages/execution-gateway/src/ExecutionGateway.ts`). Each approval it reads becomes an entry in `approvedBy` of the release (chapter 5). If the signals are no longer current, the release carries no approvals.
 
-ADR-0013 records the rule that every policy now needs a signed approval for the action it governs. I did not trace, in the code I read, the exact refusal that results when a policy needs one and none is present. This chapter states the rule from the ADR. It does not state the code path.
+What happens when a policy needs an approval and none is present, as the code does it:
+
+1. **The policy must test an approval.** `PolicyValidator` (`packages/policy/src/PolicyValidator.ts`) requires every `approve` rule to test an approval signal with `is_true`, either as the whole condition or directly inside the top-level `all`. A policy that breaks this fails to load, so every request under it is refused.
+2. **No approval, no match.** The caller sets the approval signal to `true` only if it means to supply an approval. If the signal is absent or not `true`, the `approve` rule does not match. The engine falls through to `no_rule_matched`, and the outcome is `REJECT` (`packages/policy/src/PolicyEngine.ts`, around line 148; any outcome other than `APPROVE` maps to `REJECT`).
+3. **A signal set to `true` with no usable artifact is refused.** `ApprovalSignalVerifier` (`packages/approval/src/ApprovalSignalVerifier.ts`) reads the artifact from the signal the declaration names, by default the approval artifact signal. If that is not an approval-shaped object, the signal is refused. If a required resource or value path is missing, the violation says `missing: <path>`. A replayed approval is refused with the reason "the signed approval has already been used".
+4. **A runtime guard.** If no signal verifier is configured, an `approve` outcome becomes `REJECT` with the rule `approval-verifier-not-configured`, because the approval could not be checked (`packages/runtime/src/RuntimeEngine.ts`, around line 761).
+5. **The approver is told.** When a refused request would have been approved had its approval signals been `true`, the runtime sends an `approval.needed` event to the configured notifiers. `findNeededApprovals` (`packages/runtime/src/ApprovalNeededNotifier.ts`) decides this by re-evaluating the policy with the approval signals set to `true`.
+
+So the refusal a caller sees is `REJECT` with reason `no_rule_matched`, and the approver gets a separate notice. I did not trace how the HTTP layer turns that outcome into a status code, so this chapter does not state one.
+
+ADR-0013 states the rule that every policy now needs a signed approval for the action it governs, and the validator enforces that rule as described above.
 
 ### 2.5 What an approval does not prove
 
