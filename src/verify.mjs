@@ -33,6 +33,7 @@ import {
 import { canonicalBytes } from "./canonical.mjs";
 import { fingerprintOfKey } from "./trust.mjs";
 import { parseTimestamp } from "./timestamp.mjs";
+import { phaseInForce, phasesFromCutover } from "./phases.mjs";
 
 import { signatureAlgorithm } from "./algorithms.mjs";
 
@@ -128,17 +129,13 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
     }
   }
 
-  // From the cutover on, both entries are required (ADR-0016).
-  const cutoverGiven = options.hybridRequiredFrom !== undefined && options.hybridRequiredFrom !== null;
+  // The signature-requirement phase in force for this record's createdAt (ADR-0016 cutover; see phases.mjs).
+  // A record created before the cutover is judged by the single phase and is not re-judged.
+  const phase = phaseInForce(record.createdAt, phasesFromCutover(options.hybridRequiredFrom));
 
-  if (
-    cutoverGiven &&
-    isAtOrAfterCutover(record.createdAt, options.hybridRequiredFrom) &&
-    signaturesValid &&
-    record.signatures.length !== 2
-  ) {
+  if (signaturesValid && phase.requiredSignatures === 2 && record.signatures.length !== 2) {
     errors.push(
-      `record created at or after hybridRequiredFrom (${options.hybridRequiredFrom}) must carry both hybrid signatures.`,
+      `record created at or after hybridRequiredFrom (${phase.validFrom}) must carry both hybrid signatures.`,
     );
     signaturesValid = false;
   }
@@ -163,15 +160,6 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
   };
 }
 
-function isAtOrAfterCutover(createdAt, hybridRequiredFrom) {
-  if (hybridRequiredFrom === undefined) {
-    return false;
-  }
-
-  const created = parseTimestamp(createdAt);
-
-  return !Number.isNaN(created) && created >= parseTimestamp(hybridRequiredFrom);
-}
 
 function verifyEnvelope(entries, message, context, errors) {
   if (!Array.isArray(entries) || !entries.every(isSignatureEntry)) {

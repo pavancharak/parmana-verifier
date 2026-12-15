@@ -35,6 +35,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from .algorithms import signature_algorithm
 from .canonical import canonical_bytes
+from .phases import phase_in_force, phases_from_cutover
 from .timestamps import parse_timestamp
 from .trust import fingerprint_of_key
 
@@ -122,15 +123,13 @@ def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None)
             )
             signatures_valid = False
 
-    # From the cutover on, both entries are required (ADR-0016).
-    if (
-        hybrid_required_from is not None
-        and _is_at_or_after_cutover(record.get("createdAt"), hybrid_required_from)
-        and signatures_valid
-        and len(record["signatures"]) != 2
-    ):
+    # The signature-requirement phase in force for this record's createdAt (ADR-0016 cutover; see phases.py).
+    # A record created before the cutover is judged by the single phase and is not re-judged.
+    phase = phase_in_force(record.get("createdAt"), phases_from_cutover(hybrid_required_from))
+
+    if signatures_valid and phase.required_signatures == 2 and len(record["signatures"]) != 2:
         errors.append(
-            f"record created at or after hybridRequiredFrom ({hybrid_required_from}) must carry both hybrid signatures."
+            f"record created at or after hybridRequiredFrom ({phase.valid_from}) must carry both hybrid signatures."
         )
         signatures_valid = False
 
@@ -148,16 +147,6 @@ def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None)
         "errors": errors,
         "checks": {"trustRecordHash": hash_valid, "signatures": signatures_valid, "authorization": authorization_valid},
     }
-
-
-def _is_at_or_after_cutover(created_at, hybrid_required_from):
-    if hybrid_required_from is None:
-        return False
-
-    created = parse_timestamp(created_at)
-    cutover = parse_timestamp(hybrid_required_from)
-
-    return created is not None and cutover is not None and created >= cutover
 
 
 def _verify_envelope(entries, message, context, errors):
