@@ -189,14 +189,14 @@ The sample key in `config/policy-owner-key.sample.pem` is public, and so is its 
 6. Re-run the shared policy vectors. They are signed with the sample key, so they will need re-signing with a test key that is not the owner's, or be removed from the owner-key path.
 7. Record the change in a decision record (owner question 1).
 
-Note: the repository does not contain a tool for signing a real policy. The owner must sign the canonical JSON of the policy with the owner's private key on the owner's hardware token. That tool is not yet written (§9).
+Note: a signing tool was added later (§12, `parmana-policy`). The owner's private key must stay on the owner's hardware token. The tool signs either with a key file (test use only) or takes a signature made on the token.
 
 ## 8. Known limits
 
 - **Backdated `createdAt`.** A record's `createdAt` is signed by the holder. A holder with a classical key can set an earlier date and be judged by an earlier phase. This is the largest open gap. Closing it needs a trusted timestamp (design §2.5, owner question 2), or a decision on question 6 and the `phaseUnproven` result (design §2.4).
 - **Policy is optional.** Callers that pass no policy get the old `hybridRequiredFrom` rule.
 - **Sample key is public.** Any policy signed with it must be treated as untrusted outside tests.
-- **No policy-signing tool.** The owner must sign by hand with the owner's key.
+- **Policy signing is built but not yet used with the owner's key.** `parmana-policy` (§12) signs and checks policies. Its first real use is still to come.
 - **Third-party verifiers do not read the policy.** Until they do, they cannot enforce a phase.
 - **Python judgement tests cover single-signature records only.** Hybrid judgement is tested in Node.
 - **No deprecation warning yet** for `hybridRequiredFrom` when no policy is given.
@@ -209,7 +209,7 @@ From the design and this work, in priority order:
 2. Backdating (§2.4, question 6): decide between the timestamp (§2.5) and the `phaseUnproven` state.
 3. Timestamp authority (question 2), needed for the timestamp option.
 4. Refuse records without a policy (§2.2, step 1). This needs a decision on when to switch, because it breaks callers that pass no policy.
-5. A policy-signing tool, so the owner can sign without writing code.
+5. Policy-signing tool: built (§12). Still to be used with the owner's real key.
 6. Deprecation warning for `hybridRequiredFrom` (migration step 2).
 7. Third-party verifiers read the policy (design §4).
 8. Update the design document in parmana-core to record which parts are implemented.
