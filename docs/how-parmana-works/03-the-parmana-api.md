@@ -44,6 +44,4 @@ The TypeScript and Python SDKs wrap the same calls. They are a convenience and a
 
 ## What this chapter did not cover
 
-- How bearer tokens are checked and how a caller's allowed lists are set.
-- The full request body schema. The OpenAPI spec is the reference for the exact fields.
-- The policy evaluation inside the execute call.
+- How bearer tokens are checked, how a caller's allowed lists are set, the request body, and the policy evaluation inside the execute call. These are covered in chapter 4.
