@@ -247,3 +247,38 @@ Implementation: `src/policy.mjs` (`policySigningPayload`, `attachPolicySignature
 Test counts after this change: TypeScript 196 passing, 0 skipped. Python 161 passing.
 
 Still open: the owner's real key (section 9, item 1), the backdating gap (items 2 and 3), and refusing records without a policy (item 4). The tool does not hold or create the owner key, and the sample key remains a test key.
+
+## 13. Addendum: the owner key, approval and hardware (dated 2026-12-15)
+
+Recorded after questions from the owner. These are explanations and open decisions, not new code.
+
+### 13.1 Why the owner key is required
+
+The policy decides which signatures a record must carry. Whoever can sign a policy can change how strict verification is. Only the owner's key is trusted to sign a policy, and the verifier takes that key from its own configuration, never from the policy file. Without the real key, the policy check protects nothing, and the sample key is public, so it has no security value.
+
+### 13.2 Maker-checker is not enforced
+
+One key signs a policy, so the verifier does not know whether a second person reviewed it. The second custodian named in design question 1 is for recovery, not approval. Two options are open (owner decision, not yet taken):
+
+1. **Two signatures.** The verifier requires signatures from two different keys, a maker's and a checker's. Enforced in code. Needs a second key and a format change.
+2. **A process control.** The maker produces the payload with `parmana-policy payload`, the checker reviews it and signs on the token, and the approval is recorded in the decision register. Not enforced by software.
+
+### 13.3 Why a hardware key for approval
+
+- The private key is generated on the token and never leaves it, so a copied file, a backup or a CI secret cannot sign.
+- Signing normally needs a PIN and a touch, so malware on a computer cannot approve a policy alone.
+- A signature from the token shows that the holder approved it at that time.
+- Only the public key is shared with verifiers.
+
+Costs: tokens are lost or fail, which is why a second token is held as the backup for the second custodian.
+
+### 13.4 Getting and setting up the key
+
+1. Choose a token that can sign Ed25519. The verifier accepts only Ed25519 for policy signatures. Confirm this in the vendor's documentation and firmware notes before buying. This document does not assert which models support it.
+2. Buy two tokens: a primary and a backup.
+3. Generate the key pair on the token with the vendor's tool. Only the public key leaves the device.
+4. Export the public key as PEM (SPKI). Record the fingerprint, the token serial numbers, the custodians and the date in the decision register (question 1).
+5. Replace the sample key as `config/README.md` describes. The tests and vectors signed with the sample key must be regenerated with a separate test key at the same time.
+6. Test the full path on a test policy before real use: `parmana-policy payload`, the token signs the raw bytes, `parmana-policy attach`, then `parmana-policy check`. The token's signing command depends on the vendor's tool. Verify it on a test policy first.
+
+Status: none of these steps has been carried out. The owner's key has not been generated, and no token has been bought or tested.
