@@ -230,3 +230,20 @@ From the design and this work, in priority order:
 - CI results for PR #59 and PR #60 are not recorded here.
 - The Python CLI flags were tested by calling `main()`, not by running the installed command.
 - No real owner key has been used. Every signature in the repository was made with the sample key or with a throwaway key in a test.
+
+## 12. Addendum: the owner's policy tool (dated 2026-12-15)
+
+Open item 5 in section 9 is done. `bin/parmana-policy.mjs` signs and checks policy files:
+
+- `payload`: prints the canonical bytes the owner's key must sign, base64-encoded.
+- `attach`: adds a signature made elsewhere, such as on a hardware token, and checks it.
+- `sign`: signs with a private key file. Refused unless the key is the pair of the owner public key.
+- `check`: runs the verifier's policy check on a signed file.
+
+Every signed result is passed through the verifier's own check before it is written, so the tool cannot produce a policy the verifier would reject. `--out` never overwrites a file.
+
+Implementation: `src/policy.mjs` (`policySigningPayload`, `attachPolicySignature`, `signVerifierPolicy`). Tests: `test/policy-tool.test.mjs` (9 cases, including the hardware-token path and each refusal). A Node-signed policy, `test/vectors/verifier-policy/tool-signed.json`, is also verified by Python (`python/tests/test_policy_tool.py`).
+
+Test counts after this change: TypeScript 196 passing, 0 skipped. Python 161 passing.
+
+Still open: the owner's real key (section 9, item 1), the backdating gap (items 2 and 3), and refusing records without a policy (item 4). The tool does not hold or create the owner key, and the sample key remains a test key.

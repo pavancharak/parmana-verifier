@@ -1,0 +1,25 @@
+{
+  "policyVersion": 1,
+  "schemaVersion": 3,
+  "phases": [
+    {
+      "validFrom": "2026-12-01T00:00:00Z",
+      "requiredAlgorithms": [
+        "ed25519"
+      ],
+      "allowedAlgorithms": [
+        "ed25519",
+        "ml-dsa-65"
+      ]
+    }
+  ],
+  "timestamp": {
+    "required": false,
+    "trustedAuthorityCertificateSha256": null
+  },
+  "signature": {
+    "algorithm": "ed25519",
+    "keyId": "owner-policy-key",
+    "value": "ajFCB8INASmOa34hqHR4SYNxfx9ASoVcJNy9RZLS8MOzj4wJtCtTjTOfARTaRkFyqu5b0+qb2TYzWZ70axK3Aw=="
+  }
+}
