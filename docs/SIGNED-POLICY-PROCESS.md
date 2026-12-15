@@ -282,3 +282,11 @@ Costs: tokens are lost or fail, which is why a second token is held as the backu
 6. Test the full path on a test policy before real use: `parmana-policy payload`, the token signs the raw bytes, `parmana-policy attach`, then `parmana-policy check`. The token's signing command depends on the vendor's tool. Verify it on a test policy first.
 
 Status: none of these steps has been carried out. The owner's key has not been generated, and no token has been bought or tested.
+
+### 13.5 Token price, checked 2026-12-15
+
+- Yubico store: YubiKey 5 NFC (USB-A) at US$58, firmware 5.8. Source: [Yubico store](https://www.yubico.com/store/), [YubiKey 5 NFC product page](https://www.yubico.com/product/yubikey-5-nfc/).
+- A third-party price tracker shows Amazon at US$94.60 as of 2026-10-20, with a recorded low of US$58 and an average of US$67. Source: [price history](https://pricehistory.app/p/yubico-yubikey-5-nfc-multi-factor-authentication-LuJCvFmb).
+- Two tokens (primary and backup) from the store: about US$116 before tax and shipping.
+- The store price was not checked live. Confirm it on yubico.com before ordering.
+- Ed25519 on PIV needs firmware 5.7 or later. Source: [Yubico 5.7 firmware notes](https://docs.yubico.com/hardware/yubikey/yk-tech-manual/5.7-firmware-specifics.html). Confirm the firmware on the device when it arrives.
