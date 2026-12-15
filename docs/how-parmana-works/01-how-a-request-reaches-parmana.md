@@ -29,7 +29,7 @@ Rate limits apply per route group. Each has its own per-minute default, which th
 
 Callers authenticate with a bearer token in the `Authorization` header. The middleware is `packages/api/src/middleware/caller-auth.ts`. It reads the token, asks the identity check for the caller, and sets `req.callerId` on the request. If the token is missing or not accepted, the response is `401` with a `WWW-Authenticate: Bearer` header. The request stops there.
 
-Each verified caller also carries three lists that the routes check later: the principals the caller may act for, the capabilities (intents) it may invoke, and the tenants it may act for. The chapter does not describe how those lists are configured. That is in the identity check, which was not read in this pass.
+Each verified caller also carries three lists that the routes check later: the principals the caller may act for, the capabilities (intents) it may invoke, and the tenants it may act for. How those lists are set, and how the token is checked, is described in chapter 4.
 
 ## 4. Kill switch
 
@@ -64,7 +64,7 @@ If the checks pass, the route calls `application.executeAccepted(id)`, in `packa
 
 1. **Lock.** The transaction takes a lock for its ID. A second release for the same transaction waits for the lock, and if it cannot get it in time, it is refused with `409`. Two calls cannot both use the same approval.
 2. **Status check.** The transaction must be in status `RECEIVED`. A transaction declared before status tracking existed (a "legacy" transaction) is refused, because an earlier release of it would not be recorded.
-3. **Runtime.** The runtime runs the policy, releases the action if the policy permits it, and builds the signed record. The policy evaluation and the release inside this call were not read in this pass.
+3. **Runtime.** The runtime runs the policy, releases the action if the policy permits it, and builds the signed record. The policy evaluation is described in chapter 4.
 4. **Verification.** The outcome is verified. If verification passes and the outcome is not pending, the status moves to `VERIFIED`.
 
 The status sequence is `RECEIVED`, then `EXECUTING` and `EXECUTED` after a release, then `VERIFIED` when verification passes.
@@ -95,7 +95,8 @@ The connector path has not yet been run against a deployed Parmana (G-133). The 
 
 ## What this chapter did not cover
 
-- How bearer tokens are verified and how the caller's allowed lists are set.
-- The policy evaluation inside `runtime.execute`.
 - The signed release format and the connector's checks.
 - Approvals that need a signed human decision.
+- The GitHub OIDC login option.
+
+Chapter 4 covers token checking, allowed lists, the request body and the policy evaluation.
