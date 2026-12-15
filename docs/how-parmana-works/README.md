@@ -1,0 +1,7 @@
+# How Parmana works
+
+A new book, written chapter by chapter as the owner specifies. The existing book is in `docs/book/`.
+
+## Chapters
+
+1. [How a request reaches Parmana](01-how-a-request-reaches-parmana.md)
