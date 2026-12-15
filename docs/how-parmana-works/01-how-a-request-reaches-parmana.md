@@ -95,8 +95,10 @@ The connector path has not yet been run against a deployed Parmana (G-133). The 
 
 ## What this chapter did not cover
 
-- The signed release format and the connector's checks.
-- Approvals that need a signed human decision.
-- The GitHub OIDC login option.
+Each of these is now covered in its own chapter:
+
+- The signed release format and the connector's checks: [chapter 5](05-the-signed-release-and-the-connector.md).
+- Approvals that need a signed human decision: [chapter 6](06-approvals-and-signed-human-decisions.md).
+- The GitHub OIDC login option: [chapter 7](07-github-oidc-login.md).
 
 Chapter 4 covers token checking, allowed lists, the request body and the policy evaluation.
