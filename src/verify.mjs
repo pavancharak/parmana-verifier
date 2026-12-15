@@ -28,17 +28,13 @@
 import {
   createHash,
   createPublicKey,
-  generateKeyPairSync,
   verify as verifySignature,
 } from "node:crypto";
 import { canonicalBytes } from "./canonical.mjs";
 import { fingerprintOfKey } from "./trust.mjs";
 import { parseTimestamp } from "./timestamp.mjs";
 
-const ALGORITHMS = {
-  ed25519: { keyType: "ed25519", commitment: true },
-  "ml-dsa-65": { keyType: "ml-dsa-65", commitment: false },
-};
+import { signatureAlgorithm } from "./algorithms.mjs";
 
 const RAW_MESSAGE_LIMIT_BYTES = 4096;
 const COMMITMENT_PREFIX = Buffer.from("PARMANA-ED25519-LARGE-MESSAGE-V1\0", "utf8");
@@ -207,7 +203,7 @@ function verifyEnvelope(entries, message, context, errors) {
 
 // Accepts { algorithm, keyId, signature } entries.
 function verifyEntry(entry, message, context, errors) {
-  const algorithm = ALGORITHMS[entry.algorithm];
+  const algorithm = signatureAlgorithm(entry.algorithm);
 
   if (!algorithm) {
     errors.push(`unsupported algorithm: ${entry.algorithm}.`);
@@ -236,8 +232,8 @@ function verifyEntry(entry, message, context, errors) {
     return false;
   }
 
-  if (entry.algorithm === "ml-dsa-65" && !mlDsaSupported()) {
-    errors.push("algorithm ml-dsa-65 needs Node 24 or later with OpenSSL 3.5 or later.");
+  if (!algorithm.available()) {
+    errors.push(algorithm.unavailableReason ?? `algorithm ${algorithm.name} is not available in this runtime.`);
     return false;
   }
 
@@ -326,20 +322,6 @@ function safeVerify(message, sigBytes, publicKey) {
   }
 }
 
-let mlDsa;
-
-function mlDsaSupported() {
-  if (mlDsa === undefined) {
-    try {
-      generateKeyPairSync("ml-dsa-65");
-      mlDsa = true;
-    } catch {
-      mlDsa = false;
-    }
-  }
-
-  return mlDsa;
-}
 
 function isSignatureEntry(value) {
   return (

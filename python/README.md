@@ -79,7 +79,7 @@ parmana-verify <proof.json> <trust.json> --trust-anchor <public-key.pem>
 parmana-verify key-fingerprint <public-key.pem>
 ```
 
-The trust file must be signed: `<trust.json>.sig` is a detached Ed25519 signature over its exact bytes, made by the key given as `--trust-anchor` (decision D30). `--unsigned-trust` skips that check for local tests only. See the main README, [Trust file signing](../README.md#trust-file-signing).
+The trust file must be signed: `<trust.json>.sig` is a detached signature over its exact bytes, made by the key given as `--trust-anchor` (decision D30). `--unsigned-trust` skips that check for local tests only. See the main README, [Trust file signing](../README.md#trust-file-signing).
 
 ```sh
 ```

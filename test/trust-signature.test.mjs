@@ -56,13 +56,13 @@ test("a signature by another key is refused", () => {
   );
 });
 
-test("a non-Ed25519 anchor is refused", () => {
+test("an RSA anchor is refused", () => {
   const bytes = Buffer.from(JSON.stringify(vector.trust));
   const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const rsaPem = rsa.publicKey.export({ format: "pem", type: "spki" });
   const result = verifyTrustFileSignature(bytes, Buffer.alloc(64), rsaPem);
   assert.equal(result.valid, false);
-  assert.match(result.reason, /must be an Ed25519 public key/);
+  assert.match(result.reason, /must be a public key of a supported algorithm/);
 });
 
 test("an anchor that is not a PEM key is refused without throwing", () => {
