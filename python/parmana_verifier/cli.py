@@ -2,6 +2,7 @@
 
   parmana-verify <proof.json> <trust.json> --trust-anchor <public-key.pem>
   parmana-verify <proof.json> <trust.json> --unsigned-trust   (local tests only)
+  parmana-verify <proof.json> <trust.json> --trust-anchor <key.pem> --policy <policy.json> --policy-key <owner.pem>
   parmana-verify key-fingerprint <public-key.pem>
 
 verify exits 0 when the record is valid, 1 when it is invalid, and 2 for a
@@ -15,6 +16,7 @@ import json
 import sys
 
 from .correspondence import check_trust_record_correspondence
+from .policy import verify_verifier_policy
 from .policy_v2 import verify_evidence_chain, verify_review_outcome
 from .trust import key_fingerprint, parse_trust_policy
 from .trust_signature import TRUST_SIGNATURE_SUFFIX, verify_trust_file_signature
@@ -28,19 +30,27 @@ USAGE = (
 
 
 def _take_trust_flags(args):
-    """Pulls --trust-anchor and --unsigned-trust out of the arguments, wherever they appear.
+    """Pulls --trust-anchor, --unsigned-trust, --policy and --policy-key out of the arguments, wherever they appear.
 
-    Returns (anchor_path, unsigned, rest), or None when --trust-anchor has no value.
+    Returns (anchor_path, unsigned, policy_path, policy_key_path, rest), or None when a value flag has no value.
     """
     anchor_path = None
     unsigned = False
+    policy_path = None
+    policy_key_path = None
     rest = []
     i = 0
     while i < len(args):
-        if args[i] == "--trust-anchor":
+        if args[i] in ("--trust-anchor", "--policy", "--policy-key"):
             if i + 1 >= len(args) or args[i + 1].startswith("--"):
                 return None
-            anchor_path = args[i + 1]
+            value = args[i + 1]
+            if args[i] == "--trust-anchor":
+                anchor_path = value
+            elif args[i] == "--policy":
+                policy_path = value
+            else:
+                policy_key_path = value
             i += 2
             continue
         if args[i] == "--unsigned-trust":
@@ -48,7 +58,7 @@ def _take_trust_flags(args):
         else:
             rest.append(args[i])
         i += 1
-    return anchor_path, unsigned, rest
+    return anchor_path, unsigned, policy_path, policy_key_path, rest
 
 
 def _reject_non_standard_constant(value):
@@ -106,7 +116,7 @@ def main(argv=None):
     if flags is None:
         print(USAGE, file=sys.stderr)
         return 2
-    anchor_path, unsigned, rest = flags
+    anchor_path, unsigned, policy_path, policy_key_path, rest = flags
 
     if len(rest) != 2 or not rest[0] or not rest[1] or (anchor_path is not None and unsigned):
         print(USAGE, file=sys.stderr)
@@ -151,10 +161,39 @@ def main(argv=None):
             return 2
         trust_signed = True
 
-    result = verify_execution_trust_record(proof, policy.keys, policy.hybrid_required_from)
+    # With --policy, the signed policy decides which signatures a record needs, and the trust file's
+    # hybridRequiredFrom is ignored. The policy is checked against the owner key given as --policy-key.
+    verified_policy = None
+    if policy_path is not None or policy_key_path is not None:
+        if policy_path is None or policy_key_path is None:
+            print("read error: --policy and --policy-key must be given together.", file=sys.stderr)
+            return 2
+        try:
+            policy_document = _read_json(policy_path)
+            with open(policy_key_path, "r", encoding="utf-8") as handle:
+                owner_key_pem = handle.read()
+        except (OSError, ValueError) as error:
+            print(f"read error: {error}", file=sys.stderr)
+            return 2
+        verified_policy = verify_verifier_policy(policy_document, owner_key_pem)
+        if not verified_policy["valid"]:
+            print(f"policy error: {' '.join(verified_policy['errors'])}", file=sys.stderr)
+            return 2
+        if policy.hybrid_required_from is not None:
+            print(
+                "warning: hybridRequiredFrom in the trust file is ignored: the policy decides which signatures are required.",
+                file=sys.stderr,
+            )
+
+    if verified_policy is None:
+        result = verify_execution_trust_record(proof, policy.keys, policy.hybrid_required_from)
+    else:
+        result = verify_execution_trust_record(proof, policy.keys, verified_policy=verified_policy)
     # The correspondence report does not change "valid" or the exit code (see correspondence.py).
     report = dict(json.loads(result_to_json(result)))
     report["trustSigned"] = trust_signed
+    if verified_policy is not None:
+        report["policyVerified"] = True
     report["correspondence"] = check_trust_record_correspondence(proof)
     print(json.dumps(report, separators=(",", ":")))
 

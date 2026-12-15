@@ -49,6 +49,23 @@ Earlier verifier versions had `allowLegacyOnly` and `allowLegacyV2` in the trust
 2. **Turn on hybrid in the core** (`CRYPTO_MODE=hybrid` and its key settings), at or after the cutover instant.
 3. **Check the new records.** A record created after the cutover should show `valid: true` with `checks.signatures: true`, and it has two entries in `signatures`. If it is refused with "must carry both hybrid signatures", the core is still signing one entry: stop and check the core's configuration.
 
+## Signed policy (optional)
+
+A signed policy file replaces `hybridRequiredFrom` as the way to say which signatures are required, and from when. Pass it with `--policy` and `--policy-key`:
+
+```
+parmana-verify <proof.json> <trust.json> --trust-anchor <trust-anchor.pem> --policy <policy.json> --policy-key <owner-policy-key.pem>
+```
+
+- The policy must be signed with the owner policy key, which the verifier reads from its own configuration. A policy that does not verify stops the run with exit `2`.
+- The phase in force at each record's `createdAt` decides which algorithms are required and which are allowed. A record created before a stricter phase is judged by the phase in force at its creation, and is not re-judged by the stricter one.
+- With a policy, the trust file's `hybridRequiredFrom` is ignored, and the CLI prints a warning when it is set. Remove it from the trust file once the policy is in use.
+- The format is in FORMAT.md, "Verifier policy file".
+
+The bundled owner key is a sample. Replace it before using a policy in production (see `config/README.md`). Do not trust a policy signed with the sample key.
+
+Known limit: `createdAt` is signed by the record holder, so a record can claim an earlier date. A policy does not stop that until a trusted timestamp is in place.
+
 ## Checking what a deployment runs
 
 The core logs its effective settings once at startup, in the line `effective_crypto_config`. That line shows whether the deployment runs single or hybrid, so you can choose the policy to match. The core's `docs/developer-portal/security/key-management.md` explains where to find it.

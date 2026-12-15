@@ -71,7 +71,7 @@ def hybrid_message(record):
     return canonical_bytes(covered)
 
 
-def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None):
+def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None, verified_policy=None):
     """Verify a record against a trust set (a dict keyId -> TrustEntry).
 
     hybrid_required_from is the optional cutover from the trust file. Returns a dict with valid, errors and
@@ -123,15 +123,26 @@ def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None)
             )
             signatures_valid = False
 
-    # The signature-requirement phase in force for this record's createdAt (ADR-0016 cutover; see phases.py).
-    # A record created before the cutover is judged by the single phase and is not re-judged.
-    phase = phase_in_force(record.get("createdAt"), phases_from_cutover(hybrid_required_from))
+    # A verified policy (VERIFIER-POLICY.md) decides which algorithms the record needs, from its createdAt.
+    # Without one, the hybridRequiredFrom cutover applies (ADR-0016), as before.
+    if verified_policy is not None:
+        if verified_policy.get("valid") is not True:
+            errors.append("the policy was not verified: a record cannot be judged by an unverified policy.")
+            signatures_valid = False
+        elif signatures_valid:
+            policy_errors = _judge_by_policy(record, verified_policy["phases"])
+            errors.extend(policy_errors)
+            signatures_valid = not policy_errors
+    else:
+        # The signature-requirement phase in force for this record's createdAt (ADR-0016 cutover; see phases.py).
+        # A record created before the cutover is judged by the single phase and is not re-judged.
+        phase = phase_in_force(record.get("createdAt"), phases_from_cutover(hybrid_required_from))
 
-    if signatures_valid and phase.required_signatures == 2 and len(record["signatures"]) != 2:
-        errors.append(
-            f"record created at or after hybridRequiredFrom ({phase.valid_from}) must carry both hybrid signatures."
-        )
-        signatures_valid = False
+        if signatures_valid and phase.required_signatures == 2 and len(record["signatures"]) != 2:
+            errors.append(
+                f"record created at or after hybridRequiredFrom ({phase.valid_from}) must carry both hybrid signatures."
+            )
+            signatures_valid = False
 
     # An embedded execution authorization must verify (D29). A record with none is not refused: core leaves
     # it out for a transaction that never reached execution, so the check is reported as None (not checked).
@@ -147,6 +158,34 @@ def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None)
         "errors": errors,
         "checks": {"trustRecordHash": hash_valid, "signatures": signatures_valid, "authorization": authorization_valid},
     }
+
+
+def _judge_by_policy(record, phases):
+    """Check the record's algorithms against the policy phase in force at its createdAt. Returns error strings."""
+    if parse_timestamp(record.get("createdAt")) is None:
+        return ["createdAt is not a readable timestamp, so no policy phase can be chosen."]
+
+    created = parse_timestamp(record.get("createdAt"))
+    phase = phases[0]
+
+    # The latest phase whose validFrom is at or before createdAt. A record before every phase gets the first one.
+    for candidate in phases[1:]:
+        cutover = parse_timestamp(candidate["validFrom"])
+        if cutover is not None and created >= cutover:
+            phase = candidate
+
+    names = [entry["algorithm"] for entry in record["signatures"]]
+    errors = []
+
+    for required in phase["requiredAlgorithms"]:
+        if required not in names:
+            errors.append(f"policy phase from {phase['validFrom']} requires a {required} signature, and the record has none.")
+
+    for name in names:
+        if name not in phase["allowedAlgorithms"]:
+            errors.append(f"policy phase from {phase['validFrom']} does not allow a {name} signature.")
+
+    return errors
 
 
 def _verify_envelope(entries, message, context, errors):

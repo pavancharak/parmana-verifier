@@ -105,6 +105,32 @@ Consequence for trust files: a key that was not yet in use at a record's creatio
 
 Any failure makes the record invalid.
 
+## Verifier policy file (`--policy`, `--policy-key`)
+
+A policy file says which signatures a record must carry, and from which date. It is the successor to the trust file's `hybridRequiredFrom`, which is ignored when a policy is given.
+
+```json
+{
+  "policyVersion": 1,
+  "schemaVersion": 3,
+  "phases": [
+    {
+      "validFrom": "2026-12-01T00:00:00Z",
+      "requiredAlgorithms": ["ed25519"],
+      "allowedAlgorithms": ["ed25519", "ml-dsa-65"]
+    }
+  ],
+  "timestamp": { "required": false, "trustedAuthorityCertificateSha256": null },
+  "signature": { "algorithm": "ed25519", "keyId": "owner-policy-key", "value": "<base64>" }
+}
+```
+
+- **Signature.** The `signature` value is an Ed25519 signature over the canonical JSON of the policy without its `signature` field. The verifier checks it with the owner policy key from its own configuration (`--policy-key`), never a key named in the policy file. With no owner key, the policy is refused.
+- **Version.** `policyVersion` must be `1` and `schemaVersion` must be `3`. Anything else is refused.
+- **Phases.** `phases` is a non-empty list, oldest first. Each `validFrom` is a UTC timestamp ending in `Z`, and each one is later than the one before. `requiredAlgorithms` must be a subset of `allowedAlgorithms`. Phases only move forward.
+- **Judging a record.** The phase in force is the latest one whose `validFrom` is at or before the record's `createdAt`. A record created before the first phase is judged by the first phase. Every algorithm in `requiredAlgorithms` must appear among the record's signatures, and no signature may use an algorithm outside `allowedAlgorithms`. A record whose `createdAt` cannot be read is refused. The record cannot change its own required set.
+- **Limit.** `createdAt` is signed by the record holder, so the phase is only as reliable as that field. See the README, "Signed policy (optional)".
+
 ## Algorithms
 
 - **`ed25519`:** Ed25519 keys. The signed message is the canonical message. For messages longer than 4,096 bytes, the verifier also accepts a commitment: the signed message is the prefix `PARMANA-ED25519-LARGE-MESSAGE-V1` followed by a zero byte, then the SHA-512 digest of the message. A raw signature over a large message is also accepted. A commitment over a small message is refused.

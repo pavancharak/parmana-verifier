@@ -65,6 +65,9 @@ export function hybridMessage(record, schemaVersion) {
   return canonicalBytes({ ...Object.fromEntries(covered), schemaVersion });
 }
 
+// options.verifiedPolicy is the result of verifyVerifierPolicy (policy.mjs). When it is given and valid, the
+// phase in force at createdAt decides which algorithms the record must carry and may carry, and
+// hybridRequiredFrom is not used. A record whose createdAt cannot be read is refused.
 // trustKeys is a Map from keyId to a trust entry, as returned by parseTrustSet.
 // options.hybridRequiredFrom is an ISO-8601 UTC timestamp from the trust file
 // (see parseTrustPolicy); records created at or after it need a hybrid envelope.
@@ -129,15 +132,28 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
     }
   }
 
-  // The signature-requirement phase in force for this record's createdAt (ADR-0016 cutover; see phases.mjs).
-  // A record created before the cutover is judged by the single phase and is not re-judged.
-  const phase = phaseInForce(record.createdAt, phasesFromCutover(options.hybridRequiredFrom));
+  // A verified policy (VERIFIER-POLICY.md) decides which algorithms the record needs, from its createdAt.
+  // Without one, the hybridRequiredFrom cutover applies (ADR-0016), as before.
+  if (options.verifiedPolicy !== undefined && options.verifiedPolicy !== null) {
+    if (options.verifiedPolicy.valid !== true) {
+      errors.push("the policy was not verified: a record cannot be judged by an unverified policy.");
+      signaturesValid = false;
+    } else if (signaturesValid) {
+      const policyErrors = judgeByPolicy(record, options.verifiedPolicy.phases);
+      errors.push(...policyErrors);
+      signaturesValid = policyErrors.length === 0;
+    }
+  } else {
+    // The signature-requirement phase in force for this record's createdAt (ADR-0016 cutover; see phases.mjs).
+    // A record created before the cutover is judged by the single phase and is not re-judged.
+    const phase = phaseInForce(record.createdAt, phasesFromCutover(options.hybridRequiredFrom));
 
-  if (signaturesValid && phase.requiredSignatures === 2 && record.signatures.length !== 2) {
-    errors.push(
-      `record created at or after hybridRequiredFrom (${phase.validFrom}) must carry both hybrid signatures.`,
-    );
-    signaturesValid = false;
+    if (signaturesValid && phase.requiredSignatures === 2 && record.signatures.length !== 2) {
+      errors.push(
+        `record created at or after hybridRequiredFrom (${phase.validFrom}) must carry both hybrid signatures.`,
+      );
+      signaturesValid = false;
+    }
   }
 
   // An embedded execution authorization must verify (D29). A record with none is not refused: core
@@ -160,6 +176,31 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
   };
 }
 
+
+// Checks the record's algorithms against the policy phase in force at its createdAt. Returns error strings.
+function judgeByPolicy(record, phases) {
+  if (Number.isNaN(parseTimestamp(record.createdAt))) {
+    return ["createdAt is not a readable timestamp, so no policy phase can be chosen."];
+  }
+
+  const phase = phaseInForce(record.createdAt, phases);
+  const names = record.signatures.map((entry) => entry.algorithm);
+  const errors = [];
+
+  for (const required of phase.requiredAlgorithms) {
+    if (!names.includes(required)) {
+      errors.push(`policy phase from ${phase.validFrom} requires a ${required} signature, and the record has none.`);
+    }
+  }
+
+  for (const name of names) {
+    if (!phase.allowedAlgorithms.includes(name)) {
+      errors.push(`policy phase from ${phase.validFrom} does not allow a ${name} signature.`);
+    }
+  }
+
+  return errors;
+}
 
 function verifyEnvelope(entries, message, context, errors) {
   if (!Array.isArray(entries) || !entries.every(isSignatureEntry)) {
