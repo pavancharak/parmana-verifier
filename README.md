@@ -133,6 +133,25 @@ parmana-verify <proof.json> <trust.json> --trust-anchor <trust-anchor.pem> --pol
 - With a policy, the trust file's `hybridRequiredFrom` is ignored, and the CLI warns that it was ignored.
 - A successful run reports `policyVerified: true`.
 
+### Signing a policy
+
+The owner signs with `parmana-policy`, which is installed with the package. The verifier never signs anything.
+
+```sh
+# Check the policy file as the verifier would, once it is signed.
+parmana-policy check signed-policy.json --owner-key config/policy-owner-key.pem
+
+# Option A: the private key is on this machine (test use only; do not do this with the owner's production key).
+parmana-policy sign policy.json --private-key owner-private.pem --owner-key config/policy-owner-key.pem --out signed-policy.json
+
+# Option B: the private key stays on a hardware token or other signer.
+parmana-policy payload policy.json > payload.b64          # base64 of the bytes to sign
+# ...the token signs the raw bytes (base64-decoded from payload.b64) and writes the signature as base64 to sig.b64...
+parmana-policy attach policy.json --signature "$(cat sig.b64)" --owner-key config/policy-owner-key.pem --out signed-policy.json
+```
+
+`sign` and `attach` refuse unless the result would verify. `sign` also refuses a private key that is not the pair of the owner public key, and a policy that already has a `signature` field. `--out` never overwrites a file. Exit codes: `0` done, `1` the policy did not verify (`check` only), `2` usage or signing error.
+
 The owner-policy-key in this repository is a **sample** key, `config/policy-owner-key.sample.pem`. Its private half is public in `test/fixtures/`, so no policy signed with it may be trusted outside tests. Replace it with the owner's key before real use (see `config/README.md`).
 
 Limitation: `createdAt` is signed by the record holder, so a record can claim an earlier date and be judged by an earlier phase. Closing that gap needs a trusted timestamp, which is not implemented yet. See `docs/internal/designs/VERIFIER-POLICY.md` in parmana-core, section 2.4 and question 6.

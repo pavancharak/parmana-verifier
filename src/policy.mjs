@@ -3,7 +3,7 @@
 // This step checks the policy file itself: it must be signed by the owner's public key (held in the
 // verifier's own configuration, not in the file), be a supported version, and be well formed. Judging
 // records by the policy's phases is not done here yet.
-import { createPublicKey, verify as verifyEd25519 } from "node:crypto";
+import { createPrivateKey, createPublicKey, sign as signEd25519, verify as verifyEd25519 } from "node:crypto";
 import { canonicalBytes } from "./canonical.mjs";
 import { parseTimestamp } from "./timestamp.mjs";
 
@@ -96,6 +96,62 @@ export function verifyVerifierPolicy(policy, ownerPublicKeyPem) {
   }
 
   return { valid: errors.length === 0, errors, phases: errors.length === 0 ? phases : [] };
+}
+
+// Signing support for the owner (see bin/parmana-policy.mjs). The verifier, not the signer, decides whether a
+// policy is acceptable: every signed result is passed through verifyVerifierPolicy before it is returned.
+
+export const POLICY_KEY_ID = "owner-policy-key";
+
+// The bytes the owner's key signs: the canonical JSON of the policy, without a signature field.
+export function policySigningPayload(unsigned) {
+  if (!isObject(unsigned)) {
+    throw new Error("policy must be a JSON object");
+  }
+
+  if (Object.prototype.hasOwnProperty.call(unsigned, "signature")) {
+    throw new Error("the policy already has a signature field: remove it before signing.");
+  }
+
+  return canonicalBytes(unsigned);
+}
+
+// Adds a signature made elsewhere (for example on a hardware token) and returns the signed policy, or throws
+// with the verifier's reasons when the signed policy would not verify against ownerPublicKeyPem.
+export function attachPolicySignature(unsigned, signatureBase64, ownerPublicKeyPem, keyId = POLICY_KEY_ID) {
+  policySigningPayload(unsigned); // rejects a non-object or an already-signed policy
+  const signed = {
+    ...unsigned,
+    signature: { algorithm: "ed25519", keyId, value: signatureBase64 },
+  };
+  const result = verifyVerifierPolicy(signed, ownerPublicKeyPem);
+
+  if (!result.valid) {
+    throw new Error(`the policy would not verify: ${result.errors.join(" ")}`);
+  }
+
+  return signed;
+}
+
+// Signs the policy with a private key, after checking that the key is the owner's public key's pair.
+export function signVerifierPolicy(unsigned, privateKeyPem, ownerPublicKeyPem, keyId = POLICY_KEY_ID) {
+  const payload = policySigningPayload(unsigned);
+  const privateKey = createPrivateKey(privateKeyPem);
+  const ownerKey = createPublicKey(ownerPublicKeyPem);
+
+  if (privateKey.asymmetricKeyType !== "ed25519" || ownerKey.asymmetricKeyType !== "ed25519") {
+    throw new Error("the policy key must be an Ed25519 key.");
+  }
+
+  const derivedDer = createPublicKey(privateKey).export({ type: "spki", format: "der" });
+  const ownerDer = ownerKey.export({ type: "spki", format: "der" });
+
+  if (!derivedDer.equals(ownerDer)) {
+    throw new Error("the private key does not match the owner policy public key: refusing to sign.");
+  }
+
+  const value = signEd25519(null, payload, privateKey).toString("base64");
+  return attachPolicySignature(unsigned, value, ownerPublicKeyPem, keyId);
 }
 
 function isObject(value) {

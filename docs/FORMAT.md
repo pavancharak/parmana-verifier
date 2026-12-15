@@ -129,6 +129,7 @@ A policy file says which signatures a record must carry, and from which date. It
 - **Version.** `policyVersion` must be `1` and `schemaVersion` must be `3`. Anything else is refused.
 - **Phases.** `phases` is a non-empty list, oldest first. Each `validFrom` is a UTC timestamp ending in `Z`, and each one is later than the one before. `requiredAlgorithms` must be a subset of `allowedAlgorithms`. Phases only move forward.
 - **Judging a record.** The phase in force is the latest one whose `validFrom` is at or before the record's `createdAt`. A record created before the first phase is judged by the first phase. Every algorithm in `requiredAlgorithms` must appear among the record's signatures, and no signature may use an algorithm outside `allowedAlgorithms`. A record whose `createdAt` cannot be read is refused. The record cannot change its own required set.
+- **Signing.** The owner signs the canonical JSON of the policy without its `signature` field. `parmana-policy payload` prints those bytes as base64, for a hardware token. `parmana-policy attach` adds the resulting signature and checks it. `parmana-policy sign` signs with a key file, and only when that key is the owner's pair. The owner's private key stays on the token.
 - **Limit.** `createdAt` is signed by the record holder, so the phase is only as reliable as that field. See the README, "Signed policy (optional)".
 
 ## Algorithms

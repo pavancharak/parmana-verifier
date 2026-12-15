@@ -62,6 +62,8 @@ parmana-verify <proof.json> <trust.json> --trust-anchor <trust-anchor.pem> --pol
 - With a policy, the trust file's `hybridRequiredFrom` is ignored, and the CLI prints a warning when it is set. Remove it from the trust file once the policy is in use.
 - The format is in FORMAT.md, "Verifier policy file".
 
+To make a policy, write the unsigned JSON (`policyVersion`, `schemaVersion`, `phases`, `timestamp`), then sign it with the owner's key using `parmana-policy`. The README, "Signing a policy", shows both signing paths: a hardware token (`payload`, then `attach`) and a key file (test use only). Check the result with `parmana-policy check`.
+
 The bundled owner key is a sample. Replace it before using a policy in production (see `config/README.md`). Do not trust a policy signed with the sample key.
 
 Known limit: `createdAt` is signed by the record holder, so a record can claim an earlier date. A policy does not stop that until a trusted timestamp is in place.

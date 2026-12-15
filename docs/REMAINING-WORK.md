@@ -4,6 +4,8 @@ Status as of 2026-12-15.
 
 ## Done
 
+- **Owner's policy tool (`parmana-policy`, 2026-12-15).** Signs and checks policy files: `payload`, `attach` (a signature made on a hardware token), `sign` (key file; refused unless it is the owner's pair), and `check`. Every signed result is checked by the verifier before it is written. Source: `bin/parmana-policy.mjs`, `src/policy.mjs`. Tests: `test/policy-tool.test.mjs`, and `python/tests/test_policy_tool.py` for the Node-signed vector.
+
 - **Signed verifier policy (VERIFIER-POLICY.md sections 2.1 to 2.3, 2026-12-15).** The policy file is checked against the owner key, and records are judged by the phase in force at their `createdAt`. The CLI takes `--policy` and `--policy-key`. Source: `src/policy.mjs`, `src/phases.mjs`, `python/parmana_verifier/policy.py`, `python/parmana_verifier/phases.py`. Tests: `test/policy-judgement.test.mjs`, `test/verifier-policy.test.mjs`, `test/cli-policy.test.mjs`, `python/tests/test_policy_judgement.py`, `python/tests/test_verifier_policy.py`, `python/tests/test_cli_policy.py`, and the shared vectors in `test/vectors/verifier-policy/`.
 - **Sample owner policy key (2026-12-15).** A labelled development key, replaced in one place when the owner's key is known. See `config/README.md`.
 - **Algorithm registry and trust-anchor vectors (PR #58, merged).** Both verifiers use one registry, and the trust-anchor vectors run as a CI step that must not skip.

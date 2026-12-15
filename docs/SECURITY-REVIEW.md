@@ -61,6 +61,7 @@ Both run on Node 24 or newer.
 - (2026-12-15) A signed verifier policy is available (`--policy`, `--policy-key`), but it is optional. Without it, the earlier cutover rule applies.
 - (2026-12-15) The sample owner policy key is public in `test/fixtures/`, and so is its private half. Any policy signed with it must be treated as untrusted. It has to be replaced before production use.
 - (2026-12-15) A record's signed `createdAt` can be set to an earlier date. With a policy, that places the record in an earlier phase. A trusted timestamp is not yet in place.
+- (2026-12-15) The owner's signing tool, `parmana-policy`, is in `bin/parmana-policy.mjs`. It holds no key. `sign` reads a private key file and refuses a key that is not the owner's pair. `attach` accepts a signature made elsewhere and checks it against the owner key. A reviewer should confirm that the private key is never printed, written or logged.
 
 ## Reporting
 
