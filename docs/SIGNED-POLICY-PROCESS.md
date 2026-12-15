@@ -139,7 +139,7 @@ Branch naming: the policy work was done on `claude/verifier-signed-policy`. Both
 
 Every count was with 0 skipped in the last run. The counts are a record of what each step added, not targets.
 
-Node 24 is needed for the ML-DSA-65 cases. Hybrid judgement cases skip when the runtime lacks ML-DSA. Python runs only the single-signature judgement cases, and the hybrid cases run in Node only.
+Node 24 is needed for the ML-DSA-65 cases. Hybrid judgement cases skip when the runtime lacks ML-DSA. The Python judgement tests cover single-signature records only; hybrid judgement is tested in Node.
 
 ### 5.2 What the tests check
 
@@ -198,7 +198,7 @@ Note: the repository does not contain a tool for signing a real policy. The owne
 - **Sample key is public.** Any policy signed with it must be treated as untrusted outside tests.
 - **No policy-signing tool.** The owner must sign by hand with the owner's key.
 - **Third-party verifiers do not read the policy.** Until they do, they cannot enforce a phase.
-- **Python does not run the hybrid judgement cases**, because it does not use ML-DSA in this step.
+- **Python judgement tests cover single-signature records only.** Hybrid judgement is tested in Node.
 - **No deprecation warning yet** for `hybridRequiredFrom` when no policy is given.
 
 ## 9. Open items
