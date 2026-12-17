@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,3 +21,10 @@ jobs:
         run: npm test
       - name: Run examples
         run: npm run examples
+      - name: Trust-anchor vectors (must run, none skipped)
+        run: |
+          set -o pipefail
+          node --test --test-reporter=spec test/trust-anchor-vectors.test.mjs | tee anchor-vectors.log
+          # A skipped vector means the ML-DSA-65 check did not run. That must fail CI, not pass quietly.
+          grep -q "ℹ skipped 0" anchor-vectors.log || { echo "Trust-anchor vectors were skipped."; exit 1; }
+          grep -q "ℹ fail 0" anchor-vectors.log || { echo "Trust-anchor vectors failed."; exit 1; }

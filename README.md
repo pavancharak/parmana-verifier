@@ -31,7 +31,7 @@ The trust file in the test vectors is not signed, so the command passes `--unsig
 You should see:
 
 ```json
-{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true},"correspondence":{"status":"not_checked","executions":[]}}
+{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null},"trustSigned":false,"correspondence":{"status":"not_checked","executions":[]}}
 ```
 
 The exit code is `0`. This sample is a trimmed test record that doesn't include the approval it was made under. So there is nothing to compare, and the correspondence check (see [Does it match the approval?](#does-it-match-the-approval)) reports `not_checked`. That is not a mismatch. A full record from Parmana includes the approval, and the check runs.
@@ -117,7 +117,44 @@ openssl pkey -in trust-signing.key -pubout -out trust-anchor.pem
 openssl pkeyutl -sign -rawin -inkey trust-signing.key -in trust.json -out trust.json.sig
 ```
 
-Sign the trust file again after every change to it. The verifier refuses the record (exit `2`) if the signature is missing, doesn't verify, or the anchor isn't an Ed25519 public key. `--unsigned-trust` skips the check. Use it only for local tests. The verifier prints a warning and reports `trustSigned: false`.
+Sign the trust file again after every change to it. The verifier refuses the record (exit `2`) if the signature is missing, doesn't verify, or the anchor is not a public key of a supported algorithm (`ed25519` or `ml-dsa-65`). `--unsigned-trust` skips the check. Use it only for local tests. The verifier prints a warning and reports `trustSigned: false`.
+
+## Signed policy (optional)
+
+A signed policy file says which signatures a record must carry, and from which date. It is the successor to `hybridRequiredFrom`:
+
+```
+parmana-verify <proof.json> <trust.json> --trust-anchor <trust-anchor.pem> --policy <policy.json> --policy-key <owner-policy-key.pem>
+```
+
+- `--policy` and `--policy-key` must be given together. The policy is checked against the owner's public key, which comes from the verifier's own configuration, never from the policy file. A policy that does not verify stops the run with exit `2`.
+- Each record is judged by the phase in force at its `createdAt`: every algorithm in the phase's `requiredAlgorithms` must be present, and no signature may use an algorithm outside its `allowedAlgorithms`. A record created before the first phase is judged by the first phase, and no older record is re-judged by a stricter phase.
+- A record whose `createdAt` cannot be read is refused.
+- With a policy, the trust file's `hybridRequiredFrom` is ignored, and the CLI warns that it was ignored.
+- A successful run reports `policyVerified: true`.
+
+### Signing a policy
+
+The owner signs with `parmana-policy`, which is installed with the package. The verifier never signs anything.
+
+```sh
+# Check the policy file as the verifier would, once it is signed.
+parmana-policy check signed-policy.json --owner-key config/policy-owner-key.pem
+
+# Option A: the private key is on this machine (test use only; do not do this with the owner's production key).
+parmana-policy sign policy.json --private-key owner-private.pem --owner-key config/policy-owner-key.pem --out signed-policy.json
+
+# Option B: the private key stays on a hardware token or other signer.
+parmana-policy payload policy.json > payload.b64          # base64 of the bytes to sign
+# ...the token signs the raw bytes (base64-decoded from payload.b64) and writes the signature as base64 to sig.b64...
+parmana-policy attach policy.json --signature "$(cat sig.b64)" --owner-key config/policy-owner-key.pem --out signed-policy.json
+```
+
+`sign` and `attach` refuse unless the result would verify. `sign` also refuses a private key that is not the pair of the owner public key, and a policy that already has a `signature` field. `--out` never overwrites a file. Exit codes: `0` done, `1` the policy did not verify (`check` only), `2` usage or signing error.
+
+The owner-policy-key in this repository is a **sample** key, `config/policy-owner-key.sample.pem`. Its private half is public in `test/fixtures/`, so no policy signed with it may be trusted outside tests. Replace it with the owner's key before real use (see `config/README.md`).
+
+Limitation: `createdAt` is signed by the record holder, so a record can claim an earlier date and be judged by an earlier phase. Closing that gap needs a trusted timestamp, which is not implemented yet. See `docs/internal/designs/VERIFIER-POLICY.md` in parmana-core, section 2.4 and question 6.
 
 ## Does it match the approval?
 
@@ -166,7 +203,7 @@ A version 3 record has one or two signatures, each with a different algorithm:
 - **Single mode:** one signature, Ed25519 or ML-DSA-65, whichever is configured. One valid signature is enough.
 - **Hybrid mode:** two signatures, Ed25519 and ML-DSA-65. Both must verify. One valid part is never enough.
 
-`hybridRequiredFrom` in the trust file sets the date from which every record must carry both signatures (ADR-0016). A record created before that date is accepted with one valid signature, and a record created on or after it needs both. The date itself counts as "from".
+`hybridRequiredFrom` in the trust file sets the date from which every record must carry both signatures (ADR-0016). A record created before that date is accepted with one valid signature, and a record created on or after it needs both. The date itself counts as "from". When a signed policy is given (see [Signed policy](#signed-policy-optional)), the policy decides instead and `hybridRequiredFrom` is ignored.
 
 A trust file that still sets `allowLegacyOnly` or `allowLegacyV2` is refused with exit `2`. Remove those fields. Which trust setting to use at each stage, and how to move from single mode to hybrid, is in [docs/OPERATING-MODES.md](docs/OPERATING-MODES.md). The trust-file format is in [docs/FORMAT.md](docs/FORMAT.md#trust-set-trustjson).
 
@@ -208,6 +245,7 @@ Records from parmana-core are tested in `test/parmana-core-records.test.mjs` and
 
 - The verifier can only show that a record was signed by the key you saved. It can't show that the key belongs to Parmana. That depends on how you got the key and checked its fingerprint.
 - Every top-level field except `signatures`, `schemaVersion`, `verifications` and `receipts` is covered by the signatures. `verifications` and `receipts` are added after signing, so they are not covered.
+- An embedded execution authorization must verify. If the record embeds one whose signature fails, the record is refused and `checks.authorization` is `false`. A record with no authorization is not refused: core leaves it out for a transaction that never executed, and `checks.authorization` is `null`. A version 2 authorization is also refused when a key that was valid at `authorizedAt` did not sign it (the downgrade guard, D30).
 - The `trustRecordHash` covers six core fields. The signatures cover the whole record, so a change outside those six fields, such as `updatedAt`, is caught by the signatures alone.
 - In single mode, a record has one signature, and the verifier can't tell that a second one was expected. Set `hybridRequiredFrom` in the trust file to require both from a given date. Records created before that date are still accepted with one valid signature.
 - The date window is checked against the record's `createdAt`, not the time it was actually signed. A record with a false `createdAt` is checked against the window for that false date.
@@ -235,7 +273,7 @@ Each report is listed once, here. Start with the question you have.
 
 **Releases**
 
-- **Current version:** `@parmana/verifier` 5.0.0 on npm (published 21 November 2026) and `parmana-verifier` 5.0.0 on PyPI. The previous release, 2.0.3, was published 15 November 2026 from commit `4068278`.
+- **Current version:** `@parmana/verifier` 6.0.0 on npm (published 4 December 2026) and `parmana-verifier` 6.0.0 on PyPI. The previous release, 5.0.0, was published 21 November 2026.
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md) lists every change to the record formats and the command-line tool.
 - **Release process:** [RELEASING.md](RELEASING.md) describes how a release is built, checked and published.
 
@@ -253,7 +291,7 @@ New posts come out regularly, so check the blog for updates.
 
 ## Status
 
-This is version 5.0.0, published 21 November 2026 on npm and PyPI. Each change to the record formats or the command-line tool is listed in [CHANGELOG.md](CHANGELOG.md).
+The current release is version 6.0.0, published 4 December 2026 on npm and PyPI. Each change to the record formats or the command-line tool is listed in [CHANGELOG.md](CHANGELOG.md). Changes after 6.0.0 are under `[Unreleased]` there, including the check of an embedded execution authorization (D29), which 6.0.0 does not have.
 
 On 29 October 2026, on Node 24.22.1 and Windows PowerShell, the two quick-start commands above gave the output shown, with exit codes `0` and `1`. The release process builds the packages, records their fingerprints, and attaches build provenance. See [RELEASING.md](RELEASING.md) for the steps.
 

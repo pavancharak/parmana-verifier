@@ -36,7 +36,7 @@ test("a server-signed version 3 hybrid record verifies", { skip: SKIP }, () => {
   const result = verifyExecutionTrustRecord(load("v3-hybrid-record.json"), trust);
 
   assert.equal(result.valid, true, result.errors.join("; "));
-  assert.deepEqual(result.checks, { trustRecordHash: true, signatures: true });
+  assert.deepEqual(result.checks, { trustRecordHash: true, signatures: true, authorization: null });
 });
 
 test("a server-signed version 3 single-mode record verifies, with one entry", () => {

@@ -12,6 +12,7 @@ This is the Python counterpart of the Node verifier in the repository root. It c
 - The schema version 3 whole-record message, and the `signatures` array: one entry in single mode, two in hybrid.
 - Trust rules: the key's fingerprint, its validity window, and the `compromised` flag.
 - Execution correspondence, as a separate `correspondence` report in the output: each execution's dispatched content hash must equal the authorized one, and the nonce, business transaction hash, policy content hash and authority grant must match the authorization. A `passed` report needs every execution checked and corresponding. The report does not change `valid` or the exit code. See [Execution correspondence](../README.md#execution-correspondence) in the repository README; the Node verifier gives the same report.
+- The embedded execution authorization, when a record carries one: its own signature (version 1, or version 2 with its `signatures` array), its keys' trust and validity window at `authorizedAt`, and the downgrade guard for version 2. A failing authorization refuses the record, and `checks.authorization` is `false`. A record with no authorization is reported as `null`, not refused. This check is in the unreleased changes, not in 6.0.0.
 - The `hybridRequiredFrom` cutover, when the trust file sets one. A record created at or after it must carry both entries; one created before it is accepted with one valid entry. The removed flags `allowLegacyOnly` and `allowLegacyV2` are refused.
 
 **ML-DSA-65 (`ml-dsa-65`) signatures are checked** with `cryptography` 48.0.0 or later, over the same message as the Ed25519 entry. A hybrid record is accepted only when both entries verify, so one valid part is never enough.
@@ -75,18 +76,17 @@ The sample files are test material, signed with a fixed test key. For real recor
 
 ```sh
 parmana-verify <proof.json> <trust.json> --trust-anchor <public-key.pem>
+parmana-verify <proof.json> <trust.json> --trust-anchor <public-key.pem> --policy <policy.json> --policy-key <owner-policy-key.pem>
 parmana-verify key-fingerprint <public-key.pem>
 ```
 
-The trust file must be signed: `<trust.json>.sig` is a detached Ed25519 signature over its exact bytes, made by the key given as `--trust-anchor` (decision D30). `--unsigned-trust` skips that check for local tests only. See the main README, [Trust file signing](../README.md#trust-file-signing).
+The trust file must be signed: `<trust.json>.sig` is a detached signature over its exact bytes, made by the key given as `--trust-anchor` (decision D30). `--unsigned-trust` skips that check for local tests only. See the main README, [Trust file signing](../README.md#trust-file-signing).
 
-```sh
-```
-
+- `--policy` and `--policy-key` must be given together. The policy must verify against the owner key, or the run stops with exit `2`. With a policy, the trust file's `hybridRequiredFrom` is ignored. See the main README, [Signed policy](../README.md#signed-policy-optional).
 - `verify` prints one line of JSON and exits `0` when the record is valid, `1` when it is invalid, and `2` for a usage or read error.
 - `key-fingerprint` prints the `sha256:...` value to pin in a trust file.
 
-The output has the same fields as the Node CLI: `valid`, `errors`, `checks` and `correspondence`. The trust-file flags `allowLegacyOnly` and `allowLegacyV2` were removed under decision D24; a trust file that sets either is refused with exit `2`.
+The output has the same fields as the Node CLI: `valid`, `errors`, `checks`, `trustSigned` and `correspondence`. It also has `policyVerified: true` when a policy was used. The trust-file flags `allowLegacyOnly` and `allowLegacyV2` were removed under decision D24; a trust file that sets either is refused with exit `2`.
 
 ## Python API
 
@@ -100,6 +100,21 @@ policy = parse_trust_policy(json.load(open("trust.json")))
 result = verify_execution_trust_record(record, policy.keys, policy.hybrid_required_from)
 print(result["valid"], result["errors"])
 ```
+
+### Signed policy
+
+To judge a record by a signed policy, verify the policy first and pass the result in:
+
+```python
+from parmana_verifier.policy import verify_verifier_policy
+
+policy_result = verify_verifier_policy(policy_document, owner_public_key_pem)
+if not policy_result["valid"]:
+    raise SystemExit(policy_result["errors"])
+result = verify_execution_trust_record(record, policy.keys, verified_policy=policy_result)
+```
+
+An unverified policy is refused, not used. The rules are the same as the Node verifier: the phase in force at `createdAt` decides the required and allowed algorithms, and the limitation on backdated `createdAt` values described in the main README still applies.
 
 ## Trust file
 

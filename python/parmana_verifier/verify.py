@@ -33,11 +33,10 @@ import json
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PublicKey
-
+from .algorithms import signature_algorithm
 from .canonical import canonical_bytes
 from .correspondence import correspondence_report
+from .phases import phase_in_force, phases_from_cutover
 from .timestamps import parse_timestamp
 from .trust import fingerprint_of_key
 
@@ -51,10 +50,7 @@ HASH_FIELDS = ("trustRecordId", "businessTransactionId", "transaction", "authori
 # matches parmana-core, which once carried that field.
 WHOLE_RECORD_EXCLUDED_FIELDS = ("signature", "signatures", "schemaVersion", "verifications", "receipts")
 
-ALGORITHMS = {
-    "ed25519": {"commitment": True},
-    "ml-dsa-65": {"commitment": False},
-}
+
 
 
 class _Context:
@@ -76,16 +72,16 @@ def hybrid_message(record):
     return canonical_bytes(covered)
 
 
-def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None):
+def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None, verified_policy=None):
     """Check a record and return the verdict with its correspondence report. The report is computed after the verdict,
     so every caller gets the gated result: "not_checked" for a record that does not verify. `valid` alone decides the
     exit code."""
-    result = _verify_trust_record_checks(record, trust_keys, hybrid_required_from)
+    result = _verify_trust_record_checks(record, trust_keys, hybrid_required_from, verified_policy)
     result["correspondence"] = correspondence_report(record, result["valid"])
     return result
 
 
-def _verify_trust_record_checks(record, trust_keys, hybrid_required_from=None):
+def _verify_trust_record_checks(record, trust_keys, hybrid_required_from=None, verified_policy=None):
     """Verify a record against a trust set (a dict keyId -> TrustEntry).
 
     hybrid_required_from is the optional cutover from the trust file. Returns a dict with valid, errors and
@@ -137,33 +133,69 @@ def _verify_trust_record_checks(record, trust_keys, hybrid_required_from=None):
             )
             signatures_valid = False
 
-    # From the cutover on, both entries are required (ADR-0016).
-    if (
-        hybrid_required_from is not None
-        and _is_at_or_after_cutover(record.get("createdAt"), hybrid_required_from)
-        and signatures_valid
-        and len(record["signatures"]) != 2
-    ):
-        errors.append(
-            f"record created at or after hybridRequiredFrom ({hybrid_required_from}) must carry both hybrid signatures."
-        )
-        signatures_valid = False
+    # A verified policy (VERIFIER-POLICY.md) decides which algorithms the record needs, from its createdAt.
+    # Without one, the hybridRequiredFrom cutover applies (ADR-0016), as before.
+    if verified_policy is not None:
+        if verified_policy.get("valid") is not True:
+            errors.append("the policy was not verified: a record cannot be judged by an unverified policy.")
+            signatures_valid = False
+        elif signatures_valid:
+            policy_errors = _judge_by_policy(record, verified_policy["phases"])
+            errors.extend(policy_errors)
+            signatures_valid = not policy_errors
+    else:
+        # The signature-requirement phase in force for this record's createdAt (ADR-0016 cutover; see phases.py).
+        # A record created before the cutover is judged by the single phase and is not re-judged.
+        phase = phase_in_force(record.get("createdAt"), phases_from_cutover(hybrid_required_from))
+
+        if signatures_valid and phase.required_signatures == 2 and len(record["signatures"]) != 2:
+            errors.append(
+                f"record created at or after hybridRequiredFrom ({phase.valid_from}) must carry both hybrid signatures."
+            )
+            signatures_valid = False
+
+    # An embedded execution authorization must verify (D29). A record with none is not refused: core leaves
+    # it out for a transaction that never reached execution, so the check is reported as None (not checked).
+    authorization_valid = None
+
+    if record.get("authorization") is not None:
+        authorization = verify_authorization_signature(record["authorization"], trust_keys)
+        authorization_valid = authorization["valid"]
+        errors.extend(f"authorization: {error}" for error in authorization["errors"])
 
     return {
-        "valid": bool(hash_valid and signatures_valid),
+        "valid": bool(hash_valid and signatures_valid and authorization_valid is not False),
         "errors": errors,
-        "checks": {"trustRecordHash": hash_valid, "signatures": signatures_valid},
+        "checks": {"trustRecordHash": hash_valid, "signatures": signatures_valid, "authorization": authorization_valid},
     }
 
 
-def _is_at_or_after_cutover(created_at, hybrid_required_from):
-    if hybrid_required_from is None:
-        return False
+def _judge_by_policy(record, phases):
+    """Check the record's algorithms against the policy phase in force at its createdAt. Returns error strings."""
+    if parse_timestamp(record.get("createdAt")) is None:
+        return ["createdAt is not a readable timestamp, so no policy phase can be chosen."]
 
-    created = parse_timestamp(created_at)
-    cutover = parse_timestamp(hybrid_required_from)
+    created = parse_timestamp(record.get("createdAt"))
+    phase = phases[0]
 
-    return created is not None and cutover is not None and created >= cutover
+    # The latest phase whose validFrom is at or before createdAt. A record before every phase gets the first one.
+    for candidate in phases[1:]:
+        cutover = parse_timestamp(candidate["validFrom"])
+        if cutover is not None and created >= cutover:
+            phase = candidate
+
+    names = [entry["algorithm"] for entry in record["signatures"]]
+    errors = []
+
+    for required in phase["requiredAlgorithms"]:
+        if required not in names:
+            errors.append(f"policy phase from {phase['validFrom']} requires a {required} signature, and the record has none.")
+
+    for name in names:
+        if name not in phase["allowedAlgorithms"]:
+            errors.append(f"policy phase from {phase['validFrom']} does not allow a {name} signature.")
+
+    return errors
 
 
 def _verify_envelope(entries, message, context, errors):
@@ -195,8 +227,14 @@ def _verify_entry(entry, message, context, errors):
     algorithm_name = entry["algorithm"]
     key_id = entry["keyId"]
 
-    if algorithm_name not in ALGORITHMS:
+    algorithm = signature_algorithm(algorithm_name)
+
+    if algorithm is None:
         errors.append(f"unsupported algorithm: {algorithm_name}.")
+        return False
+
+    if not algorithm.available:
+        errors.append(algorithm.unavailable_reason or f"algorithm {algorithm_name} is not available in this runtime.")
         return False
 
     trusted = context.trust_keys.get(key_id)
@@ -227,8 +265,7 @@ def _verify_entry(entry, message, context, errors):
         errors.append(f'public key for keyId "{key_id}" does not match its pinned fingerprint.')
         return False
 
-    expected_key_type = MLDSA65PublicKey if algorithm_name == "ml-dsa-65" else Ed25519PublicKey
-    if not isinstance(public_key, expected_key_type):
+    if not isinstance(public_key, algorithm.key_class):
         errors.append(f'public key for keyId "{key_id}" has type {type(public_key).__name__}, expected {algorithm_name}.')
         return False
 
@@ -240,7 +277,7 @@ def _verify_entry(entry, message, context, errors):
     raw_valid = _safe_verify(message, signature, public_key)
     commitment_valid = (
         not raw_valid
-        and ALGORITHMS[algorithm_name]["commitment"]
+        and algorithm.commitment
         and len(message) > RAW_MESSAGE_LIMIT_BYTES
         and _safe_verify(_commitment(message), signature, public_key)
     )
@@ -304,3 +341,50 @@ def _is_signature_entry(value):
 def result_to_json(result):
     """Serialize a result the way the Node CLI prints it (no spaces, UTF-8)."""
     return json.dumps(result, separators=(",", ":"), ensure_ascii=False)
+
+
+def verify_authorization_signature(authorization, trust_keys):
+    """Verifies the signature on an execution authorization embedded in a trust record (D29).
+
+    Mirrors verifyAuthorizationSignature in src/verify.mjs. Version 1: one signature with keyId and
+    algorithm on the envelope (not signed; the key is selected by keyId and must be trusted for that
+    algorithm). Version 2: a signatures array, every entry verified under its trusted key. Both sign the
+    canonical bytes of the payload. Returns a dict with valid, version and errors. The record verdict of
+    verify_execution_trust_record is not changed by this.
+    """
+    errors = []
+    payload = authorization.get("payload") if isinstance(authorization, dict) else None
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("authorizedAt"), str):
+        return {"valid": False, "version": None, "errors": ["authorization has no payload with an authorizedAt time."]}
+
+    message = canonical_bytes(payload)
+    context = _Context(trust_keys, payload["authorizedAt"])
+    version = payload.get("version")
+
+    # type(...) is int: in Python True == 1, and a JSON true must not pass as version 1.
+    if type(version) is int and version == 1:
+        if not all(isinstance(authorization.get(field), str) for field in ("keyId", "algorithm", "signature")):
+            errors.append("version 1 authorization needs keyId, algorithm and signature.")
+            return {"valid": False, "version": 1, "errors": errors}
+
+        entry = {"algorithm": authorization["algorithm"], "keyId": authorization["keyId"], "signature": authorization["signature"]}
+        valid = _verify_entry(entry, message, context, errors)
+        return {"valid": valid, "version": 1, "errors": errors}
+
+    if type(version) is int and version == 2:
+        signatures = authorization.get("signatures")
+        valid = _verify_envelope(signatures, message, context, errors)
+
+        # Downgrade guard (decision D30), as for trust records: every key required at authorizedAt must
+        # have signed. Version 1 has one signature by design and gets no guard.
+        if valid:
+            for key_id in _missing_required_signers(signatures, context):
+                errors.append(
+                    f'keyId "{key_id}" was valid when the authorization was signed but did not sign it (downgrade guard, decision D30).'
+                )
+                valid = False
+
+        return {"valid": valid, "version": 2, "errors": errors}
+
+    return {"valid": False, "version": version, "errors": [f"unsupported authorization payload version {version}."]}

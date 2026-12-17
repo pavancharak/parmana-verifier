@@ -36,7 +36,7 @@ function baseFields(overrides) {
     trustRecordId: "tr_test_1",
     businessTransactionId: "bt_test_1",
     transaction: { amount: 100, currency: "INR", payee: "vendor-a" },
-    authorization: { decision: "allow", policyVersion: "v1" },
+    // No authorization: a record without one is not checked for it (core leaves it out for transactions that never executed).
     overrides: [],
     executions: [{ executionId: "ex_1", status: "succeeded" }],
     createdAt: "2026-01-01T00:00:00.000Z",
