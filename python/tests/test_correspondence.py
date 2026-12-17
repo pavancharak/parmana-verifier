@@ -1,8 +1,13 @@
 import copy
+import json
+from pathlib import Path
 
+from parmana_verifier.trust import parse_trust_policy
+from parmana_verifier.verify import verify_execution_trust_record
 from parmana_verifier.correspondence import (
     check_execution_correspondence,
     check_trust_record_correspondence,
+    correspondence_report,
 )
 
 AUTH = {
@@ -137,3 +142,40 @@ def test_the_record_is_not_modified():
     before = copy.deepcopy(value)
     check_trust_record_correspondence(value)
     assert value == before
+
+
+def test_a_record_that_does_not_verify_is_never_reported_as_passed():
+    matching = record([{"executionId": "e-1", "evidence": {"correspondence": correspondence()}}])
+    assert check_trust_record_correspondence(matching)["status"] == "passed"  # fixture must be a passing record
+    report = correspondence_report(matching, False)
+    assert report["status"] == "not_checked"
+    assert report["executions"] == []
+
+
+def test_a_record_that_verifies_keeps_its_correspondence_result():
+    matching = record([{"executionId": "e-1", "evidence": {"correspondence": correspondence()}}])
+    assert correspondence_report(matching, True)["status"] == "passed"
+    mismatched = record([
+        {"executionId": "e-1", "evidence": {"correspondence": correspondence(dispatchedContentHash="h-other")}}
+    ])
+    assert correspondence_report(mismatched, True)["status"] == "failed"
+
+
+# Shared vectors: the same refund record and trust file the Node tests check (test/correspondence.test.mjs).
+REFUND = Path(__file__).resolve().parents[2] / "test" / "vectors" / "refund-2026-12-06"
+
+
+def _read_refund(name):
+    return json.loads((REFUND / name).read_text(encoding="utf-8"))
+
+
+def test_the_genuine_refund_record_verifies_and_its_correspondence_passes():
+    result = verify_execution_trust_record(_read_refund("record.json"), parse_trust_policy(_read_refund("trust.json")).keys)
+    assert result["valid"] is True
+    assert result["correspondence"]["status"] == "passed"
+
+
+def test_the_refund_record_with_the_amount_changed_is_refused_and_its_correspondence_is_not_passed():
+    result = verify_execution_trust_record(_read_refund("record-tampered.json"), parse_trust_policy(_read_refund("trust.json")).keys)
+    assert result["valid"] is False
+    assert result["correspondence"]["status"] == "not_checked"

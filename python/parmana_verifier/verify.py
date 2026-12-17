@@ -35,6 +35,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from .algorithms import signature_algorithm
 from .canonical import canonical_bytes
+from .correspondence import correspondence_report
 from .phases import phase_in_force, phases_from_cutover
 from .timestamps import parse_timestamp
 from .trust import fingerprint_of_key
@@ -72,6 +73,15 @@ def hybrid_message(record):
 
 
 def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None, verified_policy=None):
+    """Check a record and return the verdict with its correspondence report. The report is computed after the verdict,
+    so every caller gets the gated result: "not_checked" for a record that does not verify. `valid` alone decides the
+    exit code."""
+    result = _verify_trust_record_checks(record, trust_keys, hybrid_required_from, verified_policy)
+    result["correspondence"] = correspondence_report(record, result["valid"])
+    return result
+
+
+def _verify_trust_record_checks(record, trust_keys, hybrid_required_from=None, verified_policy=None):
     """Verify a record against a trust set (a dict keyId -> TrustEntry).
 
     hybrid_required_from is the optional cutover from the trust file. Returns a dict with valid, errors and

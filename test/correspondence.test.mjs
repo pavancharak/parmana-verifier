@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { checkExecutionCorrespondence, checkTrustRecordCorrespondence } from "../src/correspondence.mjs";
+import { verifyExecutionTrustRecord } from "../src/verify.mjs";
+import { parseTrustPolicy } from "../src/trust.mjs";
+
+import { checkExecutionCorrespondence, checkTrustRecordCorrespondence, correspondenceReport } from "../src/correspondence.mjs";
 
 const AUTH = {
   nonce: "n-1",
@@ -112,4 +118,37 @@ test("the record is not modified", () => {
   const before = JSON.stringify(input);
   checkTrustRecordCorrespondence(input);
   assert.equal(JSON.stringify(input), before);
+});
+
+test("a record that does not verify is never reported as passed, even when its fields match", () => {
+  const matching = record([{ executionId: "e-1", evidence: { correspondence: correspondence() } }]);
+  assert.equal(checkTrustRecordCorrespondence(matching).status, "passed", "fixture must be a passing record");
+  const report = correspondenceReport(matching, { valid: false });
+  assert.equal(report.status, "not_checked");
+  assert.deepEqual(report.executions, []);
+});
+
+test("a record that verifies keeps its correspondence result", () => {
+  const matching = record([{ executionId: "e-1", evidence: { correspondence: correspondence() } }]);
+  assert.equal(correspondenceReport(matching, { valid: true }).status, "passed");
+  const mismatched = record([
+    { executionId: "e-1", evidence: { correspondence: correspondence({ dispatchedContentHash: "h-other" }) } },
+  ]);
+  assert.equal(correspondenceReport(mismatched, { valid: true }).status, "failed");
+});
+
+// Shared vectors: the same refund record and trust file are checked by the Python tests (python/tests/test_correspondence.py).
+const REFUND = join(dirname(fileURLToPath(import.meta.url)), "vectors", "refund-2026-12-06");
+const readJson = (name) => JSON.parse(readFileSync(join(REFUND, name), "utf8"));
+
+test("the genuine refund record verifies and its correspondence passes", () => {
+  const result = verifyExecutionTrustRecord(readJson("record.json"), parseTrustPolicy(readJson("trust.json")).keys);
+  assert.equal(result.valid, true);
+  assert.equal(result.correspondence.status, "passed");
+});
+
+test("the refund record with the amount changed is refused and its correspondence is not passed", () => {
+  const result = verifyExecutionTrustRecord(readJson("record-tampered.json"), parseTrustPolicy(readJson("trust.json")).keys);
+  assert.equal(result.valid, false);
+  assert.equal(result.correspondence.status, "not_checked");
 });
