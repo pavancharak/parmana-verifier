@@ -150,4 +150,17 @@ The record verdict depends on this check:
 
 The check is also exported on its own as `verifyAuthorizationSignature` (Node) and `verify_authorization_signature` (Python).
 
-Not checked offline by this verifier: approvals, step-up authorizations and source answers.
+## Approvals (version 3, standalone)
+
+`verifyApprovalSignature(approval, issuers, { now, request })` checks an Approval Artifact offline. It mirrors parmana-core's version 3 rules:
+
+- the payload is version 3, and each signature entry resolves to its approver's key in `issuers` (a snapshot you supply: `approverId`, `keyId`, `algorithm`, `publicKeyPem`, optional `revoked` and `capabilities`);
+- each entry names the algorithm of its key's own type (`ed25519` or `ml-dsa-65`), and verifies over the canonical bytes of the payload;
+- the approval has not expired at `now` (strict, as in core);
+- with `request`: the capability and resource match, the issuer may grant the capability, the request digest matches the request facts, and the scope is satisfied.
+
+The result lists `checks`, `errors` and `notChecked`. `notChecked` always includes `nonce`, because a single-use nonce needs a store of past uses. A version 2 approval is refused, not checked.
+
+A trust record does not embed an approval, so this check does not change a record's `valid`. Whether a failing approval should refuse a record is a decision still open (see `REMAINING-WORK.md`). Python has no approval check yet.
+
+Still not checked offline by this verifier: step-up authorizations and source answers.

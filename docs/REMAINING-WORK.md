@@ -17,7 +17,7 @@ Status as of 2026-12-11.
 
 ## Open
 
-- **Offline checks for approvals, step-up authorizations and source answers (D29).** Not started. Each needs its own vectors from parmana-core and a decision on whether a failing one refuses the record.
+- **Offline checks for approvals, step-up authorizations and source answers (D29).** Approvals (version 3) are done as a standalone Node check, `verifyApprovalSignature`, with parmana-core's vectors (`test/vectors/approval`). Still open: (1) whether a failing approval refuses a record, which needs a record that embeds or names its approval, and that is a change to the record format in parmana-core; (2) the same check in Python; (3) version 2 approvals; (4) step-up authorizations and source answers. Each needs its own vectors and the same decision.
 - **Schema v3 records (issue #27).** Closed on 2026-11-15. Both verifiers read and verify schema version 3, and the fixtures are in `test/vectors/parmana-core-generated`. The fixtures were exported by parmana-core's test harness, not by the deployed server.
 - **Node version.** ML-DSA-65 (`ml-dsa-65`) checks need Node 24 or later with OpenSSL 3.5 or later. On an earlier Node, a record signed with `ml-dsa-65` is refused with an error that says so, not accepted.
 
