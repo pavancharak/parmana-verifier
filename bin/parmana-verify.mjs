@@ -212,11 +212,11 @@ if (policyPath !== undefined || policyKeyPath !== undefined) {
   }
 }
 
-const result = verifyExecutionTrustRecord(
-  proof,
-  policy.keys,
-  verifiedPolicy === null ? { hybridRequiredFrom: policy.hybridRequiredFrom ?? undefined } : { verifiedPolicy },
-);
+const result = verifyExecutionTrustRecord(proof, policy.keys, {
+  ...(verifiedPolicy === null ? { hybridRequiredFrom: policy.hybridRequiredFrom ?? undefined } : { verifiedPolicy }),
+  approvers: policy.approvers,
+  sources: policy.sources,
+});
 
 // The result carries the correspondence report, which is reported only for a record that verifies (see
 // verifyExecutionTrustRecord). It does not change `valid` or the exit code.

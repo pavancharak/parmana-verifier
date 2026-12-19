@@ -30,7 +30,7 @@ Status as of 2026-12-15.
 - **`hybridRequiredFrom` deprecation warning (migration step 2).** Not done. The cutover is still read without a warning when no policy is given.
 - **`phaseUnproven` result state (section 2.4 and question 6).** Not done. It depends on the backdating decision.
 - **Third-party verifiers.** They do not read the policy yet. Until they do, they cannot enforce a phase.
-- **Offline checks for approvals, step-up authorizations and source answers (D29).** Not started. Each needs its own vectors from parmana-core and a decision on whether a failing one refuses the record.
+- **Offline checks for approvals, step-up authorizations and source answers (D29).** Approvals are checked standalone in both verifiers, for versions 2 and 3, with a nonce store. A trust record now embeds its approvals and refuses a record whose approval does not verify (D39): the `approvers` section of the trust file, the `approvals` field, and `checks.approvals`. Still open: (1) step-up authorizations and source answers. Each needs its own vectors and the same decision. (2) Core's runtime must populate `approvals` on the record for each action that used one; this is in parmana-core (D39), and the verifier's fixtures show the shape.
 - **Schema v3 records (issue #27).** Closed on 2026-11-15. Both verifiers read and verify schema version 3, and the fixtures are in `test/vectors/parmana-core-generated`. The fixtures were exported by parmana-core's test harness, not by the deployed server.
 - **Node version.** ML-DSA-65 (`ml-dsa-65`) checks need Node 24 or later with OpenSSL 3.5 or later. On an earlier Node, a record signed with `ml-dsa-65` is refused with an error that says so, not accepted.
 

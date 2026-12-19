@@ -52,6 +52,10 @@ The file may also set one optional top-level field:
 |---|---|---|
 | `hybridRequiredFrom` | No | An ISO 8601 UTC timestamp ending in `Z` (the cutover, ADR-0016). A record whose `createdAt` is at or after this instant must carry two signature entries. If omitted or `null`, no cutover applies, and one valid entry is enough. |
 
+The file may also have a `sources` array (decision D40), the keys that business source answers may be signed with. Each entry has the same fields as `keys`, and a `source` name. See the section on source answers.
+
+The file may also have an `approvers` array (decision D39). It lists the keys that approvals embedded in a record may be signed with. Each entry has `approverId`, `keyId` (unique together), `algorithm` (`ed25519` or `ml-dsa-65`), `publicKeyPem`, `capabilities` (the actions the approver may grant), and optionally `validFrom`, `validUntil` (the same window rules as `keys`) and `revoked` (`true` or `false`, default `false`). If omitted, no approver is trusted, so a record that embeds an approval is refused. The trust file's own signature covers the section.
+
 The fields `allowLegacyOnly` and `allowLegacyV2` were removed under decision D24. A trust file that still sets either one is rejected as a read error (exit code 2), so an old file cannot silently change what is accepted. Remove them.
 
 A file that breaks any of these rules is rejected as a read error (exit code 2).
@@ -61,7 +65,7 @@ A file that breaks any of these rules is rejected as a read error (exit code 2).
 The command prints one line of JSON:
 
 ```json
-{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null},"trustSigned":false,"correspondence":{"status":"not_checked","executions":[]}}
+{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null,"approvals":null},"trustSigned":false,"correspondence":{"status":"not_checked","executions":[]}}
 ```
 
 - `valid`: `true` only if every check that ran passed.
@@ -69,6 +73,7 @@ The command prints one line of JSON:
 - `checks.trustRecordHash`: whether the hash matched the six canonical fields.
 - `checks.signatures`: whether the `signatures` array passed the rules in [Hybrid signatures](#hybrid-signatures), including the cutover.
 - `checks.authorization`: whether the embedded execution authorization's own signature verifies. `true` or `false` when the record embeds one; `null` when it has none. See [Execution authorization](#execution-authorization-d29).
+- `checks.approvals`: whether every approval the record embeds verifies against the record's own intent and the trust file's `approvers`. `true` or `false` when the record embeds approvals; `null` when it has none. See [Approvals in a record](#approvals-in-a-record-d39).
 - `correspondence`: a separate report on whether what was dispatched is what was authorized. It does not change `valid` or the exit code. It is reported only for a record that verifies: for any other record its status is `not_checked`, so it never shows `passed` for a refused record. See the README.
 
 If the record is not a JSON object, the result is `{"valid":false,"errors":["record must be a JSON object"],"checks":{}}`.
@@ -177,4 +182,58 @@ The record verdict depends on this check:
 
 The check is also exported on its own as `verifyAuthorizationSignature` (Node) and `verify_authorization_signature` (Python).
 
-Not checked offline by this verifier: approvals, step-up authorizations and source answers.
+## Approvals in a record (D39)
+
+A trust record may embed the signed approvals its action relied on, in `approvals`. The whole-record signatures cover this field, so an approval cannot be swapped or stripped without breaking them.
+
+Each embedded approval must verify, or the record is refused, and the reason is listed as `approval: ...`:
+
+- its keys are in the trust file's `approvers`, and were valid when the record was created (`createdAt`): inside their window, and not revoked;
+- its signatures verify, and each names the algorithm of its key's own type (the downgrade guard);
+- its capability is the record's `transaction.intent.action`, the approver may grant it, and its request digest matches the record's intent (`action`, `target`, `parameters`).
+
+The resource and the scope are not checked for a record, because the record does not hold the policy that names them. The nonce is not consumed, because a record check is not a use of the approval. A record with no `approvals` is not refused, and `checks.approvals` is `null`.
+
+Node: `verifyExecutionTrustRecord(record, keys, { approvers })`. Python: `verify_execution_trust_record(record, keys, hybrid_required_from, approvers)`. The CLI reads `approvers` from the trust file.
+
+## Source answers and step-up authorizations (D40)
+
+**Source answers.** An authorization's business condition may carry the source's own signed answer, in `sourceAnswer`: `{ answer, signatures }`. The answer is the object the business source signed, and each signature entry names its algorithm and the key id it was made with. The authorization is signed with the condition, so the answer is covered by Parmana's signature too.
+
+The trust file's optional `sources` array lists the keys these answers may be signed with. Each entry has the fields of a `keys` entry, plus `source`: the name of the business source the key belongs to. A source answer is accepted only when:
+
+- the answer is `observed`, and its `signalKey`, `claim`, `source` and `subject` are the condition's;
+- the condition's `value` is the answered value, in canonical form;
+- the condition does not outlive the answer's `validUntil`, when the answer gives one;
+- every signature entry is a key registered for the answer's `source`, verifies over the canonical answer, and was valid at the answer's `observedAt`;
+- every key registered for that source and valid at `observedAt` signed it (the downgrade guard, applied per source).
+
+A record whose authorization carries a `sourceAnswer` that fails is refused, and the reason is listed as `source answer: ...`. A record with a `sourceAnswer` and no `sources` section is refused, because the answer cannot be checked. A business condition without `sourceAnswer` is not checked, and is covered only by the authorization's signature. `checks.sourceAnswers` is `null` when no condition carries one.
+
+Node: `verifyBusinessConditions(conditions, sources)` and `verifySourceAnswer(condition, sources)`. Python: `verify_business_conditions(conditions, sources)`. The CLI reads `sources` from the trust file.
+
+**Policy change approvals.** A policy change approval record carries the checker's step-up authorization it was approved with, in `stepUpAuthorization`, version 1 or version 2. The record's signature covers it. `verifyPolicyChangeApproval(record, keys, approvers)` (Node) and `verify_policy_change_approval(record, keys, approvers)` (Python) check:
+
+- Parmana's signature over the record's signed fields, under a trusted key (the `keys` section);
+- the step-up authorization names the record's `pendingPolicyChangeId` and the action `approve`;
+- the record's `approverKeyId` (the SHA-256 of the approver's SPKI DER) names a key in `approvers`, and that key signed the authorization, with each entry verified over the canonical payload;
+- the authorization was made no later than the approval, and had not expired when it was recorded.
+
+The step-up nonce is single-use across records, so it is reported in `notChecked` and not consumed. A record with no `stepUpAuthorization` (written before D40) is reported with `checks.stepUpAuthorization` set to `null`, not refused.
+
+## Approvals (standalone)
+
+`verifyApprovalSignature(approval, issuers, { now, request, nonceStore })` (Node) and `verify_approval_signature(approval, issuers, now=, request=, nonce_store=)` (Python) check an Approval Artifact offline. Both versions are checked, as parmana-core's ApprovalVerifier checks them:
+
+- version 3 carries a `signatures` array, one entry per approver key; version 2 carries one `signature`, verified with the key the payload's issuer names;
+- each signature resolves to its approver's key in `issuers`, a snapshot you supply: `approverId`, `keyId`, `algorithm`, `publicKeyPem`, and optionally `revoked` and `capabilities`;
+- each signature names the algorithm of its key's own type (`ed25519` or `ml-dsa-65`), and verifies over the canonical bytes of the payload;
+- the approval has not expired at `now` (strict, as in core);
+- with `request`: the capability and resource match, the issuer may grant the capability, the request digest matches the request facts, and the scope is satisfied;
+- with `nonceStore`: the nonce is consumed, but only when every other check has passed, so a refused request does not use up its approval. `MemoryNonceStore` is provided. Without a store, `notChecked` lists `nonce`, because a single-use check needs a store that remembers past uses.
+
+The result lists `checks`, `errors` and `notChecked`. A payload version other than 2 or 3 is refused.
+
+A trust record does not embed an approval, so this check does not change a record's `valid`. Whether a failing approval should refuse a record is a decision still open (see `REMAINING-WORK.md`).
+
+Still not checked offline by this verifier: step-up authorizations and source answers.

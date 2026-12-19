@@ -26,22 +26,28 @@ The verifier reads no environment variables and private keys, and makes no
 network calls.
 """
 
-import base64
-import binascii
 import hashlib
 import json
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import serialization
-from .algorithms import signature_algorithm
+from .approval import verify_record_approval
 from .canonical import canonical_bytes
+from .signatures import (
+    Context as _Context,
+)
+from .signatures import (
+    missing_required_signers as _missing_required_signers,
+)
+from .signatures import (
+    verify_entry as _verify_entry,
+)
+from .signatures import (
+    verify_envelope as _verify_envelope,
+)
+from .source_answer import verify_business_conditions
 from .correspondence import correspondence_report
 from .phases import phase_in_force, phases_from_cutover
 from .timestamps import parse_timestamp
-from .trust import fingerprint_of_key
 
-RAW_MESSAGE_LIMIT_BYTES = 4096
-COMMITMENT_PREFIX = b"PARMANA-ED25519-LARGE-MESSAGE-V1\x00"
 WHOLE_RECORD_SCHEMA_VERSION = 3
 
 # The fields covered by trustRecordHash.
@@ -49,15 +55,6 @@ HASH_FIELDS = ("trustRecordId", "businessTransactionId", "transaction", "authori
 # Top-level fields that a version 3 message does not cover. "signature" is listed so the exclusion
 # matches parmana-core, which once carried that field.
 WHOLE_RECORD_EXCLUDED_FIELDS = ("signature", "signatures", "schemaVersion", "verifications", "receipts")
-
-
-
-
-class _Context:
-    def __init__(self, trust_keys, created_at):
-        self.trust_keys = trust_keys
-        self.created_at = created_at
-
 
 def canonical_trust_record(record):
     """The fields covered by trustRecordHash."""
@@ -72,16 +69,20 @@ def hybrid_message(record):
     return canonical_bytes(covered)
 
 
-def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None, verified_policy=None):
+def verify_execution_trust_record(
+    record, trust_keys, hybrid_required_from=None, approvers=None, sources=None, verified_policy=None
+):
     """Check a record and return the verdict with its correspondence report. The report is computed after the verdict,
     so every caller gets the gated result: "not_checked" for a record that does not verify. `valid` alone decides the
     exit code."""
-    result = _verify_trust_record_checks(record, trust_keys, hybrid_required_from, verified_policy)
+    result = _verify_trust_record_checks(record, trust_keys, hybrid_required_from, approvers, sources, verified_policy)
     result["correspondence"] = correspondence_report(record, result["valid"])
     return result
 
 
-def _verify_trust_record_checks(record, trust_keys, hybrid_required_from=None, verified_policy=None):
+def _verify_trust_record_checks(
+    record, trust_keys, hybrid_required_from=None, approvers=None, sources=None, verified_policy=None
+):
     """Verify a record against a trust set (a dict keyId -> TrustEntry).
 
     hybrid_required_from is the optional cutover from the trust file. Returns a dict with valid, errors and
@@ -163,10 +164,46 @@ def _verify_trust_record_checks(record, trust_keys, hybrid_required_from=None, v
         authorization_valid = authorization["valid"]
         errors.extend(f"authorization: {error}" for error in authorization["errors"])
 
+    # Embedded approvals must verify against the record's intent and the trust file's approvers (D39). A record
+    # with none is reported as None (not checked). When any is present, every one must verify.
+    approvals_valid = None
+
+    if isinstance(record.get("approvals"), list) and len(record["approvals"]) > 0:
+        approvals_valid = True
+        for approval in record["approvals"]:
+            result = verify_record_approval(approval, record, approvers or [])
+            if not result["valid"]:
+                approvals_valid = False
+                errors.extend(f"approval: {error}" for error in result["errors"])
+
+    # Business source answers carried on the authorization (D40) must verify against the trust file's sources.
+    # A record with none is reported as None. A source answer with no sources section to check it against is refused.
+    source_answers_valid = None
+    conditions = (record.get("authorization") or {}).get("payload", {}).get("businessConditions")
+
+    if isinstance(conditions, list) and any(
+        isinstance(condition, dict) and condition.get("sourceAnswer") is not None for condition in conditions
+    ):
+        result = verify_business_conditions(conditions, sources or {})
+        source_answers_valid = result["valid"]
+        errors.extend(f"source answer: {error}" for error in result["errors"])
+
     return {
-        "valid": bool(hash_valid and signatures_valid and authorization_valid is not False),
+        "valid": bool(
+            hash_valid
+            and signatures_valid
+            and authorization_valid is not False
+            and approvals_valid is not False
+            and source_answers_valid is not False
+        ),
         "errors": errors,
-        "checks": {"trustRecordHash": hash_valid, "signatures": signatures_valid, "authorization": authorization_valid},
+        "checks": {
+            "trustRecordHash": hash_valid,
+            "signatures": signatures_valid,
+            "authorization": authorization_valid,
+            "approvals": approvals_valid,
+            "sourceAnswers": source_answers_valid,
+        },
     }
 
 
@@ -196,146 +233,6 @@ def _judge_by_policy(record, phases):
             errors.append(f"policy phase from {phase['validFrom']} does not allow a {name} signature.")
 
     return errors
-
-
-def _verify_envelope(entries, message, context, errors):
-    if not isinstance(entries, list) or not all(_is_signature_entry(entry) for entry in entries):
-        errors.append("malformed signatures: expected an array of entries with string algorithm, keyId and signature.")
-        return False
-
-    if len(entries) < 1 or len(entries) > 2:
-        errors.append(f"signatures array has {len(entries)} entries, need one or two.")
-        return False
-
-    seen = set()
-    all_valid = True
-
-    for entry in entries:
-        if entry["algorithm"] in seen:
-            errors.append(f"duplicate algorithm in signatures array: {entry['algorithm']}.")
-            all_valid = False
-            continue
-
-        seen.add(entry["algorithm"])
-        all_valid = _verify_entry(entry, message, context, errors) and all_valid
-
-    return all_valid
-
-
-def _verify_entry(entry, message, context, errors):
-    signature_text = entry["signature"]
-    algorithm_name = entry["algorithm"]
-    key_id = entry["keyId"]
-
-    algorithm = signature_algorithm(algorithm_name)
-
-    if algorithm is None:
-        errors.append(f"unsupported algorithm: {algorithm_name}.")
-        return False
-
-    if not algorithm.available:
-        errors.append(algorithm.unavailable_reason or f"algorithm {algorithm_name} is not available in this runtime.")
-        return False
-
-    trusted = context.trust_keys.get(key_id)
-
-    if trusted is None:
-        errors.append(f'no trusted key for keyId "{key_id}".')
-        return False
-
-    if trusted.algorithm != algorithm_name:
-        errors.append(f'keyId "{key_id}" is trusted for {trusted.algorithm}, not {algorithm_name}.')
-        return False
-
-    if trusted.compromised:
-        errors.append(f'keyId "{key_id}" is marked compromised; its signatures are not accepted.')
-        return False
-
-    if not _within_validity_window(trusted, context.created_at):
-        errors.append(f'createdAt {context.created_at} is outside the validity window of keyId "{key_id}".')
-        return False
-
-    try:
-        public_key = serialization.load_pem_public_key(trusted.public_key_pem.encode("utf-8"))
-    except (ValueError, TypeError):
-        errors.append(f'public key for keyId "{key_id}" is not a valid PEM key.')
-        return False
-
-    if fingerprint_of_key(public_key) != trusted.fingerprint:
-        errors.append(f'public key for keyId "{key_id}" does not match its pinned fingerprint.')
-        return False
-
-    if not isinstance(public_key, algorithm.key_class):
-        errors.append(f'public key for keyId "{key_id}" has type {type(public_key).__name__}, expected {algorithm_name}.')
-        return False
-
-    try:
-        signature = base64.b64decode(signature_text, validate=False)
-    except (binascii.Error, ValueError):
-        signature = b""
-
-    raw_valid = _safe_verify(message, signature, public_key)
-    commitment_valid = (
-        not raw_valid
-        and algorithm.commitment
-        and len(message) > RAW_MESSAGE_LIMIT_BYTES
-        and _safe_verify(_commitment(message), signature, public_key)
-    )
-
-    if not raw_valid and not commitment_valid:
-        errors.append(f'signature verification failed for keyId "{key_id}" ({algorithm_name}).')
-        return False
-
-    return True
-
-
-def _missing_required_signers(entries, context):
-    """The key IDs that were required to sign: trusted, not compromised, inside their window at createdAt,
-    and not among the entries. A record is refused when any is missing (decision D30)."""
-    signed = {entry["keyId"] for entry in entries}
-    missing = []
-
-    for key_id, trusted in context.trust_keys.items():
-        if trusted.compromised:
-            continue
-
-        if _within_validity_window(trusted, context.created_at) and key_id not in signed:
-            missing.append(key_id)
-
-    return missing
-
-
-def _within_validity_window(trusted, created_at):
-    at = parse_timestamp(created_at)
-
-    if at is None:
-        return False
-
-    if at < parse_timestamp(trusted.valid_from):
-        return False
-
-    return trusted.valid_until is None or at < parse_timestamp(trusted.valid_until)
-
-
-def _commitment(message):
-    return COMMITMENT_PREFIX + hashlib.sha512(message).digest()
-
-
-def _safe_verify(message, signature, public_key):
-    try:
-        public_key.verify(signature, message)
-        return True
-    except (InvalidSignature, ValueError, TypeError):
-        return False
-
-
-def _is_signature_entry(value):
-    return (
-        isinstance(value, dict)
-        and isinstance(value.get("algorithm"), str)
-        and isinstance(value.get("keyId"), str)
-        and isinstance(value.get("signature"), str)
-    )
 
 
 def result_to_json(result):

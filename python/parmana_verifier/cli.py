@@ -185,9 +185,13 @@ def main(argv=None):
             )
 
     if verified_policy is None:
-        result = verify_execution_trust_record(proof, policy.keys, policy.hybrid_required_from)
+        result = verify_execution_trust_record(
+            proof, policy.keys, policy.hybrid_required_from, approvers=policy.approvers, sources=policy.sources
+        )
     else:
-        result = verify_execution_trust_record(proof, policy.keys, verified_policy=verified_policy)
+        result = verify_execution_trust_record(
+            proof, policy.keys, approvers=policy.approvers, sources=policy.sources, verified_policy=verified_policy
+        )
     # The result carries the correspondence report, which is reported only for a record that verifies (see
     # verify_execution_trust_record). It does not change "valid" or the exit code.
     report = dict(json.loads(result_to_json(result)))

@@ -1,0 +1,44 @@
+{
+  "sources": [
+    {
+      "keyId": "erp-2026",
+      "source": "erp",
+      "algorithm": "ed25519",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAiFCf42BQIFocz5rYi77ew5n8AKrQ3+Ckxcckffzvmo8=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "sha256:573a00413ac282c31bd8446dd3c0f6e4f720909c4422493a1fee921864487e7a",
+      "validFrom": "2026-01-01T00:00:00.000Z",
+      "validUntil": null,
+      "compromised": false
+    }
+  ],
+  "condition": {
+    "signalId": "sig-1",
+    "signalKey": "invoicePaid",
+    "source": "erp",
+    "claim": "invoice.paid",
+    "subject": "INV-1001",
+    "value": true,
+    "validUntil": "2026-12-19T09:30:00.000Z",
+    "sourceAnswer": {
+      "answer": {
+        "version": 2,
+        "source": "erp",
+        "nonce": "nonce-d40-1",
+        "signalKey": "invoicePaid",
+        "claim": "invoice.paid",
+        "subject": "INV-1001",
+        "status": "observed",
+        "value": true,
+        "observedAt": "2026-12-19T09:00:00.000Z",
+        "validUntil": "2026-12-19T09:30:00.000Z"
+      },
+      "signatures": [
+        {
+          "algorithm": "ed25519",
+          "keyId": "erp-2026",
+          "signature": "kSG/U/BBUR/tAMFJzQSCiApL2nC+BW2TdwJcc7hv8ADcajN11RZtdyLdJcHZ1HGnQRmG7+YfA2EBxr+bkUkQAw=="
+        }
+      ]
+    }
+  }
+}
