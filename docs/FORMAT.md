@@ -150,17 +150,19 @@ The record verdict depends on this check:
 
 The check is also exported on its own as `verifyAuthorizationSignature` (Node) and `verify_authorization_signature` (Python).
 
-## Approvals (version 3, standalone)
+## Approvals (standalone)
 
-`verifyApprovalSignature(approval, issuers, { now, request })` checks an Approval Artifact offline. It mirrors parmana-core's version 3 rules:
+`verifyApprovalSignature(approval, issuers, { now, request, nonceStore })` (Node) and `verify_approval_signature(approval, issuers, now=, request=, nonce_store=)` (Python) check an Approval Artifact offline. Both versions are checked, as parmana-core's ApprovalVerifier checks them:
 
-- the payload is version 3, and each signature entry resolves to its approver's key in `issuers` (a snapshot you supply: `approverId`, `keyId`, `algorithm`, `publicKeyPem`, optional `revoked` and `capabilities`);
-- each entry names the algorithm of its key's own type (`ed25519` or `ml-dsa-65`), and verifies over the canonical bytes of the payload;
+- version 3 carries a `signatures` array, one entry per approver key; version 2 carries one `signature`, verified with the key the payload's issuer names;
+- each signature resolves to its approver's key in `issuers`, a snapshot you supply: `approverId`, `keyId`, `algorithm`, `publicKeyPem`, and optionally `revoked` and `capabilities`;
+- each signature names the algorithm of its key's own type (`ed25519` or `ml-dsa-65`), and verifies over the canonical bytes of the payload;
 - the approval has not expired at `now` (strict, as in core);
-- with `request`: the capability and resource match, the issuer may grant the capability, the request digest matches the request facts, and the scope is satisfied.
+- with `request`: the capability and resource match, the issuer may grant the capability, the request digest matches the request facts, and the scope is satisfied;
+- with `nonceStore`: the nonce is consumed, but only when every other check has passed, so a refused request does not use up its approval. `MemoryNonceStore` is provided. Without a store, `notChecked` lists `nonce`, because a single-use check needs a store that remembers past uses.
 
-The result lists `checks`, `errors` and `notChecked`. `notChecked` always includes `nonce`, because a single-use nonce needs a store of past uses. A version 2 approval is refused, not checked.
+The result lists `checks`, `errors` and `notChecked`. A payload version other than 2 or 3 is refused.
 
-A trust record does not embed an approval, so this check does not change a record's `valid`. Whether a failing approval should refuse a record is a decision still open (see `REMAINING-WORK.md`). Python has no approval check yet.
+A trust record does not embed an approval, so this check does not change a record's `valid`. Whether a failing approval should refuse a record is a decision still open (see `REMAINING-WORK.md`).
 
 Still not checked offline by this verifier: step-up authorizations and source answers.
