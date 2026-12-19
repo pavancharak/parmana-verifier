@@ -151,7 +151,9 @@ def main(argv=None):
             return 2
         trust_signed = True
 
-    result = verify_execution_trust_record(proof, policy.keys, policy.hybrid_required_from, policy.approvers)
+    result = verify_execution_trust_record(
+        proof, policy.keys, policy.hybrid_required_from, policy.approvers, policy.sources
+    )
     # The correspondence report does not change "valid" or the exit code (see correspondence.py).
     report = dict(json.loads(result_to_json(result)))
     report["trustSigned"] = trust_signed

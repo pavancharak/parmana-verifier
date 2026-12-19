@@ -52,6 +52,8 @@ The file may also set one optional top-level field:
 |---|---|---|
 | `hybridRequiredFrom` | No | An ISO 8601 UTC timestamp ending in `Z` (the cutover, ADR-0016). A record whose `createdAt` is at or after this instant must carry two signature entries. If omitted or `null`, no cutover applies, and one valid entry is enough. |
 
+The file may also have a `sources` array (decision D40), the keys that business source answers may be signed with. Each entry has the same fields as `keys`, and a `source` name. See the section on source answers.
+
 The file may also have an `approvers` array (decision D39). It lists the keys that approvals embedded in a record may be signed with. Each entry has `approverId`, `keyId` (unique together), `algorithm` (`ed25519` or `ml-dsa-65`), `publicKeyPem`, `capabilities` (the actions the approver may grant), and optionally `validFrom`, `validUntil` (the same window rules as `keys`) and `revoked` (`true` or `false`, default `false`). If omitted, no approver is trusted, so a record that embeds an approval is refused. The trust file's own signature covers the section.
 
 The fields `allowLegacyOnly` and `allowLegacyV2` were removed under decision D24. A trust file that still sets either one is rejected as a read error (exit code 2), so an old file cannot silently change what is accepted. Remove them.
@@ -166,6 +168,31 @@ Each embedded approval must verify, or the record is refused, and the reason is 
 The resource and the scope are not checked for a record, because the record does not hold the policy that names them. The nonce is not consumed, because a record check is not a use of the approval. A record with no `approvals` is not refused, and `checks.approvals` is `null`.
 
 Node: `verifyExecutionTrustRecord(record, keys, { approvers })`. Python: `verify_execution_trust_record(record, keys, hybrid_required_from, approvers)`. The CLI reads `approvers` from the trust file.
+
+## Source answers and step-up authorizations (D40)
+
+**Source answers.** An authorization's business condition may carry the source's own signed answer, in `sourceAnswer`: `{ answer, signatures }`. The answer is the object the business source signed, and each signature entry names its algorithm and the key id it was made with. The authorization is signed with the condition, so the answer is covered by Parmana's signature too.
+
+The trust file's optional `sources` array lists the keys these answers may be signed with. Each entry has the fields of a `keys` entry, plus `source`: the name of the business source the key belongs to. A source answer is accepted only when:
+
+- the answer is `observed`, and its `signalKey`, `claim`, `source` and `subject` are the condition's;
+- the condition's `value` is the answered value, in canonical form;
+- the condition does not outlive the answer's `validUntil`, when the answer gives one;
+- every signature entry is a key registered for the answer's `source`, verifies over the canonical answer, and was valid at the answer's `observedAt`;
+- every key registered for that source and valid at `observedAt` signed it (the downgrade guard, applied per source).
+
+A record whose authorization carries a `sourceAnswer` that fails is refused, and the reason is listed as `source answer: ...`. A record with a `sourceAnswer` and no `sources` section is refused, because the answer cannot be checked. A business condition without `sourceAnswer` is not checked, and is covered only by the authorization's signature. `checks.sourceAnswers` is `null` when no condition carries one.
+
+Node: `verifyBusinessConditions(conditions, sources)` and `verifySourceAnswer(condition, sources)`. Python: `verify_business_conditions(conditions, sources)`. The CLI reads `sources` from the trust file.
+
+**Policy change approvals.** A policy change approval record carries the checker's step-up authorization it was approved with, in `stepUpAuthorization`, version 1 or version 2. The record's signature covers it. `verifyPolicyChangeApproval(record, keys, approvers)` (Node) and `verify_policy_change_approval(record, keys, approvers)` (Python) check:
+
+- Parmana's signature over the record's signed fields, under a trusted key (the `keys` section);
+- the step-up authorization names the record's `pendingPolicyChangeId` and the action `approve`;
+- the record's `approverKeyId` (the SHA-256 of the approver's SPKI DER) names a key in `approvers`, and that key signed the authorization, with each entry verified over the canonical payload;
+- the authorization was made no later than the approval, and had not expired when it was recorded.
+
+The step-up nonce is single-use across records, so it is reported in `notChecked` and not consumed. A record with no `stepUpAuthorization` (written before D40) is reported with `checks.stepUpAuthorization` set to `null`, not refused.
 
 ## Approvals (standalone)
 
