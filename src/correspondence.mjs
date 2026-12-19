@@ -17,6 +17,9 @@
 // The report's status: "failed" if any execution failed; "not_checked" if no
 // execution was checked or any could not be checked; "passed" only when every
 // execution was checked and corresponds.
+//
+// The command-line tools print correspondenceReport, not checkTrustRecordCorrespondence. It returns "not_checked"
+// for a record that does not verify, so the field can never show "passed" for a refused record.
 
 const SUPPORTED_SCHEMA_VERSION = 1;
 
@@ -135,4 +138,17 @@ export function checkTrustRecordCorrespondence(record) {
   }
 
   return { status: "passed", executions };
+}
+
+// The report the command-line tools print. It is computed only for a record that verifies: when `valid` is not
+// true, the status is "not_checked" whatever the fields say. `valid` still alone decides the exit code.
+export function correspondenceReport(record, { valid }) {
+  if (valid !== true) {
+    return {
+      status: "not_checked",
+      reason: "the record did not verify, so its correspondence is not reported",
+      executions: [],
+    };
+  }
+  return checkTrustRecordCorrespondence(record);
 }

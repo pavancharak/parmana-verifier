@@ -16,9 +16,10 @@ from typing import Optional
 
 from cryptography.hazmat.primitives import serialization
 
+from .algorithms import signature_algorithm, signature_algorithm_names
 from .timestamps import parse_timestamp
 
-ALGORITHM_NAMES = ["ed25519", "ml-dsa-65"]
+ALGORITHM_NAMES = signature_algorithm_names()
 _FINGERPRINT = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
@@ -81,7 +82,7 @@ def _parse_key_entries(entries, label, require_source=False):
         if require_source and (not isinstance(source, str) or source == ""):
             raise ValueError(f"{at}.source must be a non-empty string")
 
-        if entry.get("algorithm") not in ALGORITHM_NAMES:
+        if signature_algorithm(entry.get("algorithm")) is None:
             raise ValueError(f"{at}.algorithm must be one of {', '.join(ALGORITHM_NAMES)}")
 
         if not isinstance(entry.get("publicKeyPem"), str):

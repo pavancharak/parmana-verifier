@@ -5,17 +5,13 @@
 // used only when it is not compromised, is inside its validity window at that time, matches its pinned
 // fingerprint, and has the type its algorithm names. See trust.mjs for the trust rules.
 
-import { createHash, createPublicKey, generateKeyPairSync, verify as verifySignature } from "node:crypto";
+import { createHash, createPublicKey, verify as verifySignature } from "node:crypto";
+import { signatureAlgorithm } from "./algorithms.mjs";
 import { fingerprintOfKey } from "./trust.mjs";
 import { parseTimestamp } from "./timestamp.mjs";
 
 export const RAW_MESSAGE_LIMIT_BYTES = 4096;
 const COMMITMENT_PREFIX = Buffer.from("PARMANA-ED25519-LARGE-MESSAGE-V1\0", "utf8");
-
-export const ALGORITHMS = {
-  ed25519: { keyType: "ed25519", commitment: true },
-  "ml-dsa-65": { keyType: "ml-dsa-65", commitment: false },
-};
 
 export function verifyEnvelope(entries, message, context, errors) {
   if (!Array.isArray(entries) || !entries.every(isSignatureEntry)) {
@@ -47,7 +43,7 @@ export function verifyEnvelope(entries, message, context, errors) {
 
 // Accepts { algorithm, keyId, signature } entries.
 export function verifyEntry(entry, message, context, errors) {
-  const algorithm = ALGORITHMS[entry.algorithm];
+  const algorithm = signatureAlgorithm(entry.algorithm);
 
   if (!algorithm) {
     errors.push(`unsupported algorithm: ${entry.algorithm}.`);
@@ -76,8 +72,8 @@ export function verifyEntry(entry, message, context, errors) {
     return false;
   }
 
-  if (entry.algorithm === "ml-dsa-65" && !mlDsaSupported()) {
-    errors.push("algorithm ml-dsa-65 needs Node 24 or later with OpenSSL 3.5 or later.");
+  if (!algorithm.available()) {
+    errors.push(algorithm.unavailableReason ?? `algorithm ${algorithm.name} is not available in this runtime.`);
     return false;
   }
 
@@ -164,21 +160,6 @@ function safeVerify(message, sigBytes, publicKey) {
   } catch {
     return false;
   }
-}
-
-let mlDsa;
-
-function mlDsaSupported() {
-  if (mlDsa === undefined) {
-    try {
-      generateKeyPairSync("ml-dsa-65");
-      mlDsa = true;
-    } catch {
-      mlDsa = false;
-    }
-  }
-
-  return mlDsa;
 }
 
 function isSignatureEntry(value) {

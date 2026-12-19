@@ -74,7 +74,7 @@ The command prints one line of JSON:
 - `checks.signatures`: whether the `signatures` array passed the rules in [Hybrid signatures](#hybrid-signatures), including the cutover.
 - `checks.authorization`: whether the embedded execution authorization's own signature verifies. `true` or `false` when the record embeds one; `null` when it has none. See [Execution authorization](#execution-authorization-d29).
 - `checks.approvals`: whether every approval the record embeds verifies against the record's own intent and the trust file's `approvers`. `true` or `false` when the record embeds approvals; `null` when it has none. See [Approvals in a record](#approvals-in-a-record-d39).
-- `correspondence`: a separate report on whether what was dispatched is what was authorized. It does not change `valid` or the exit code. See the README.
+- `correspondence`: a separate report on whether what was dispatched is what was authorized. It does not change `valid` or the exit code. It is reported only for a record that verifies: for any other record its status is `not_checked`, so it never shows `passed` for a refused record. See the README.
 
 If the record is not a JSON object, the result is `{"valid":false,"errors":["record must be a JSON object"],"checks":{}}`.
 
@@ -109,6 +109,33 @@ A compromised key is not required to sign. Its signatures are refused anyway.
 Consequence for trust files: a key that was not yet in use at a record's creation must have a `validFrom` no earlier than its first use. Otherwise every record created since then needs its signature. See `OPERATING-MODES.md`, "Retiring an algorithm".
 
 Any failure makes the record invalid.
+
+## Verifier policy file (`--policy`, `--policy-key`)
+
+A policy file says which signatures a record must carry, and from which date. It is the successor to the trust file's `hybridRequiredFrom`, which is ignored when a policy is given.
+
+```json
+{
+  "policyVersion": 1,
+  "schemaVersion": 3,
+  "phases": [
+    {
+      "validFrom": "2026-12-01T00:00:00Z",
+      "requiredAlgorithms": ["ed25519"],
+      "allowedAlgorithms": ["ed25519", "ml-dsa-65"]
+    }
+  ],
+  "timestamp": { "required": false, "trustedAuthorityCertificateSha256": null },
+  "signature": { "algorithm": "ed25519", "keyId": "owner-policy-key", "value": "<base64>" }
+}
+```
+
+- **Signature.** The `signature` value is an Ed25519 signature over the canonical JSON of the policy without its `signature` field. The verifier checks it with the owner policy key from its own configuration (`--policy-key`), never a key named in the policy file. With no owner key, the policy is refused.
+- **Version.** `policyVersion` must be `1` and `schemaVersion` must be `3`. Anything else is refused.
+- **Phases.** `phases` is a non-empty list, oldest first. Each `validFrom` is a UTC timestamp ending in `Z`, and each one is later than the one before. `requiredAlgorithms` must be a subset of `allowedAlgorithms`. Phases only move forward.
+- **Judging a record.** The phase in force is the latest one whose `validFrom` is at or before the record's `createdAt`. A record created before the first phase is judged by the first phase. Every algorithm in `requiredAlgorithms` must appear among the record's signatures, and no signature may use an algorithm outside `allowedAlgorithms`. A record whose `createdAt` cannot be read is refused. The record cannot change its own required set.
+- **Signing.** The owner signs the canonical JSON of the policy without its `signature` field. `parmana-policy payload` prints those bytes as base64, for a hardware token. `parmana-policy attach` adds the resulting signature and checks it. `parmana-policy sign` signs with a key file, and only when that key is the owner's pair. The owner's private key stays on the token.
+- **Limit.** `createdAt` is signed by the record holder, so the phase is only as reliable as that field. See the README, "Signed policy (optional)".
 
 ## Algorithms
 

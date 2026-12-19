@@ -1,0 +1,317 @@
+{
+  "cases": [
+    {
+      "name": "a policy signed by the owner key is valid",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 3,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "ajFCB8INASmOa34hqHR4SYNxfx9ASoVcJNy9RZLS8MOzj4wJtCtTjTOfARTaRkFyqu5b0+qb2TYzWZ70axK3Aw=="
+        }
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "a changed field after signing is refused",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 3,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65",
+              "rsa"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "ajFCB8INASmOa34hqHR4SYNxfx9ASoVcJNy9RZLS8MOzj4wJtCtTjTOfARTaRkFyqu5b0+qb2TYzWZ70axK3Aw=="
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "does not verify"
+      }
+    },
+    {
+      "name": "a policy signed by another key is refused",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 3,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "klgpFxGAWOKR1rStluAU3Ukq6hIK85d451yJmtvbirP/K6a/4bzGIIwIgUmAw/9uZe+teSCV1xRTrw9kM3BYBQ=="
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "does not verify"
+      }
+    },
+    {
+      "name": "an unsigned policy is refused",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 3,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "must be an ed25519 signature"
+      }
+    },
+    {
+      "name": "an unsupported policyVersion is refused",
+      "policy": {
+        "policyVersion": 2,
+        "schemaVersion": 3,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "UdBdQq/82EfBehofObI7YYvArRtN0WwtCnqHcB3tECdQWqnHYsiJDu1hiWiiRiEuk4eOuZKkcZ9KNyZjGKp8Cg=="
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "unsupported policyVersion"
+      }
+    },
+    {
+      "name": "an unsupported schemaVersion is refused",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 2,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "tI7kGw8Y55bR8aELawbsJGC8TDLIoHeoSuwpHxgXKc9wRB6N8nG9MukPsoi0BayKV6JRJ5q4EKOOkHADrahYAg=="
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "unsupported schemaVersion"
+      }
+    },
+    {
+      "name": "a required algorithm missing from allowedAlgorithms is refused",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 3,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ml-dsa-65"
+            ],
+            "allowedAlgorithms": [
+              "ed25519"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "QqrFd71DL0F+NqwPphEaIR3C4I8TTjl+/lxgCBQBj6yik2PBZEoa3988Up3hcbPie/cPkj6zbwTj0JR3iVaaBw=="
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "is not in allowedAlgorithms"
+      }
+    },
+    {
+      "name": "phases that do not move forward are refused",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 3,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65"
+            ]
+          },
+          {
+            "validFrom": "2026-06-01T00:00:00Z",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "iNb4vjyIulyOCwyzT/OnILvIu9v9aqw8NdgImrR2+xZG+ujK0ZBzAaHUFqsvQ60MrtHcwTSNRKjrcqXfSPV3Dg=="
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "phases only move forward"
+      }
+    },
+    {
+      "name": "a policy with no phases is refused",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 3,
+        "phases": [],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "SPivv5noNyo2M1G9N/4UAfabw8orrqxECLw9qUqB9vEJn2Eme0vreaKwuhcW6Ew8Z+XjqNZ0AqJnUDReDFVFDA=="
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "non-empty phases array"
+      }
+    },
+    {
+      "name": "a phase validFrom without a Z is refused",
+      "policy": {
+        "policyVersion": 1,
+        "schemaVersion": 3,
+        "phases": [
+          {
+            "validFrom": "2026-12-01T00:00:00",
+            "requiredAlgorithms": [
+              "ed25519"
+            ],
+            "allowedAlgorithms": [
+              "ed25519",
+              "ml-dsa-65"
+            ]
+          }
+        ],
+        "timestamp": {
+          "required": false,
+          "trustedAuthorityCertificateSha256": null
+        },
+        "signature": {
+          "algorithm": "ed25519",
+          "keyId": "owner-policy-key",
+          "value": "G9QElFla9uQlkXnie7tIzFCTG3PjfrxaxX+TfsF9QVG3iI6Jw50Sc0LdxpMcuSihhh3zlESzgMt1bDLKv65lDQ=="
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorIncludes": "ending in \"Z\""
+      }
+    }
+  ]
+}

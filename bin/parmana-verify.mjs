@@ -2,6 +2,7 @@
 // Usage:
 //   parmana-verify <proof.json> <trust.json> --trust-anchor <public-key.pem>
 //   parmana-verify <proof.json> <trust.json> --unsigned-trust      (local tests only)
+//   parmana-verify <proof.json> <trust.json> --trust-anchor <key.pem> --policy <policy.json> --policy-key <owner.pem>
 //   parmana-verify key-fingerprint <public-key.pem>
 //   parmana-verify policy-v2 <evidence.json>   (the evidence chain, and any review outcome in it)
 //
@@ -12,8 +13,8 @@
 
 import { readFileSync } from "node:fs";
 import { verifyExecutionTrustRecord } from "../src/verify.mjs";
+import { verifyVerifierPolicy } from "../src/policy.mjs";
 import { keyFingerprint, parseTrustPolicy } from "../src/trust.mjs";
-import { checkTrustRecordCorrespondence } from "../src/correspondence.mjs";
 import { verifyEvidenceChain, verifyReviewOutcome } from "../src/policy-v2.mjs";
 import {
   TRUST_SIGNATURE_SUFFIX,
@@ -82,16 +83,22 @@ if (args[0] === "policy-v2") {
 function takeTrustFlags(argv) {
   let anchorPath;
   let unsigned = false;
+  let policyPath;
+  let policyKeyPath;
   const rest = [];
 
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--trust-anchor") {
-      anchorPath = argv[i + 1];
+    if (argv[i] === "--trust-anchor" || argv[i] === "--policy" || argv[i] === "--policy-key") {
+      const value = argv[i + 1];
 
-      if (anchorPath === undefined || anchorPath.startsWith("--")) {
+      if (value === undefined || value.startsWith("--")) {
         console.error(USAGE);
         process.exit(2);
       }
+
+      if (argv[i] === "--trust-anchor") anchorPath = value;
+      else if (argv[i] === "--policy") policyPath = value;
+      else policyKeyPath = value;
 
       i++;
     } else if (argv[i] === "--unsigned-trust") {
@@ -101,10 +108,10 @@ function takeTrustFlags(argv) {
     }
   }
 
-  return { anchorPath, unsigned, rest };
+  return { anchorPath, unsigned, policyPath, policyKeyPath, rest };
 }
 
-const { anchorPath, unsigned, rest } = takeTrustFlags(args);
+const { anchorPath, unsigned, policyPath, policyKeyPath, rest } = takeTrustFlags(args);
 const [proofPath, trustPath] = rest;
 
 if (
@@ -170,19 +177,49 @@ if (unsigned) {
   trustSigned = true;
 }
 
+// With --policy, the signed policy decides which signatures a record needs, and the trust file's
+// hybridRequiredFrom is ignored. The policy is checked against the owner key given as --policy-key.
+let verifiedPolicy = null;
+
+if (policyPath !== undefined || policyKeyPath !== undefined) {
+  if (policyPath === undefined || policyKeyPath === undefined) {
+    console.error("read error: --policy and --policy-key must be given together.");
+    process.exit(2);
+  }
+
+  let policyDocument;
+  let ownerKeyPem;
+
+  try {
+    policyDocument = JSON.parse(readFileSync(policyPath, "utf8"));
+    ownerKeyPem = readFileSync(policyKeyPath, "utf8");
+  } catch (error) {
+    console.error(`read error: ${error.message}`);
+    process.exit(2);
+  }
+
+  verifiedPolicy = verifyVerifierPolicy(policyDocument, ownerKeyPem);
+
+  if (!verifiedPolicy.valid) {
+    console.error(`policy error: ${verifiedPolicy.errors.join(" ")}`);
+    process.exit(2);
+  }
+
+  if (policy.hybridRequiredFrom !== null) {
+    console.error(
+      "warning: hybridRequiredFrom in the trust file is ignored: the policy decides which signatures are required.",
+    );
+  }
+}
+
 const result = verifyExecutionTrustRecord(proof, policy.keys, {
-  hybridRequiredFrom: policy.hybridRequiredFrom ?? undefined,
+  ...(verifiedPolicy === null ? { hybridRequiredFrom: policy.hybridRequiredFrom ?? undefined } : { verifiedPolicy }),
   approvers: policy.approvers,
   sources: policy.sources,
 });
 
-// The correspondence report does not change `valid` or the exit code (see src/correspondence.mjs).
-console.log(
-  JSON.stringify({
-    ...result,
-    trustSigned,
-    correspondence: checkTrustRecordCorrespondence(proof),
-  }),
-);
+// The result carries the correspondence report, which is reported only for a record that verifies (see
+// verifyExecutionTrustRecord). It does not change `valid` or the exit code.
+console.log(JSON.stringify({ ...result, trustSigned, ...(verifiedPolicy === null ? {} : { policyVerified: true }) }));
 
 process.exit(result.valid ? 0 : 1);

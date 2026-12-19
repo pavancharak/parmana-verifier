@@ -14,17 +14,12 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PublicKey
 
+from .algorithms import signature_algorithm
 from .timestamps import parse_timestamp
 from .trust import fingerprint_of_key
 
 RAW_MESSAGE_LIMIT_BYTES = 4096
 COMMITMENT_PREFIX = b"PARMANA-ED25519-LARGE-MESSAGE-V1\x00"
-
-
-ALGORITHMS = {
-    "ed25519": {"commitment": True},
-    "ml-dsa-65": {"commitment": False},
-}
 
 
 class Context:
@@ -62,8 +57,14 @@ def verify_entry(entry, message, context, errors):
     algorithm_name = entry["algorithm"]
     key_id = entry["keyId"]
 
-    if algorithm_name not in ALGORITHMS:
+    algorithm = signature_algorithm(algorithm_name)
+
+    if algorithm is None:
         errors.append(f"unsupported algorithm: {algorithm_name}.")
+        return False
+
+    if not algorithm.available:
+        errors.append(algorithm.unavailable_reason or f"algorithm {algorithm_name} is not available in this runtime.")
         return False
 
     trusted = context.trust_keys.get(key_id)
@@ -94,8 +95,7 @@ def verify_entry(entry, message, context, errors):
         errors.append(f'public key for keyId "{key_id}" does not match its pinned fingerprint.')
         return False
 
-    expected_key_type = MLDSA65PublicKey if algorithm_name == "ml-dsa-65" else Ed25519PublicKey
-    if not isinstance(public_key, expected_key_type):
+    if not isinstance(public_key, algorithm.key_class):
         errors.append(f'public key for keyId "{key_id}" has type {type(public_key).__name__}, expected {algorithm_name}.')
         return False
 
@@ -107,7 +107,7 @@ def verify_entry(entry, message, context, errors):
     raw_valid = safe_verify(message, signature, public_key)
     commitment_valid = (
         not raw_valid
-        and ALGORITHMS[algorithm_name]["commitment"]
+        and algorithm.commitment
         and len(message) > RAW_MESSAGE_LIMIT_BYTES
         and safe_verify(commitment(message), signature, public_key)
     )

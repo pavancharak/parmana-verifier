@@ -1,8 +1,9 @@
-// Trust-file signing (decision D30). A trust file is trusted only with a detached Ed25519 signature over
+// Trust-file signing (decision D30). A trust file is trusted only with a detached signature over
 // its exact bytes, in `<trust>.sig`, made by the key whose public half is the trust anchor. The anchor is
 // supplied by the operator on the command line, outside the trust file, so changing the file alone
 // cannot change which keys it trusts.
 import { createPublicKey, verify } from "node:crypto";
+import { signatureAlgorithmNames, trustAnchorAlgorithm } from "./algorithms.mjs";
 
 export const TRUST_SIGNATURE_SUFFIX = ".sig";
 
@@ -23,10 +24,12 @@ export function verifyTrustFileSignature(
     };
   }
 
-  if (anchor.asymmetricKeyType !== "ed25519") {
+  const anchorAlgorithm = trustAnchorAlgorithm(anchor.asymmetricKeyType);
+
+  if (!anchorAlgorithm || !anchorAlgorithm.available()) {
     return {
       valid: false,
-      reason: "the trust anchor must be an Ed25519 public key.",
+      reason: `the trust anchor must be a public key of a supported algorithm: ${signatureAlgorithmNames().join(", ")}.`,
     };
   }
 

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,3 +23,9 @@ jobs:
           .venv/bin/pip install -e ".[test]"
       - name: Run tests
         run: .venv/bin/python -m pytest -q
+      - name: Trust-anchor vectors (must run, none skipped)
+        working-directory: python
+        run: |
+          .venv/bin/python -m pytest -q -rs tests/test_trust_anchor_vectors.py | tee anchor-vectors.log
+          # Pytest reports skips with -rs. A skipped vector means the ML-DSA-65 check did not run.
+          if grep -q "SKIPPED" anchor-vectors.log; then echo "Trust-anchor vectors were skipped."; exit 1; fi
