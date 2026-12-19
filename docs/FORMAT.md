@@ -52,6 +52,8 @@ The file may also set one optional top-level field:
 |---|---|---|
 | `hybridRequiredFrom` | No | An ISO 8601 UTC timestamp ending in `Z` (the cutover, ADR-0016). A record whose `createdAt` is at or after this instant must carry two signature entries. If omitted or `null`, no cutover applies, and one valid entry is enough. |
 
+The file may also have an `approvers` array (decision D39). It lists the keys that approvals embedded in a record may be signed with. Each entry has `approverId`, `keyId` (unique together), `algorithm` (`ed25519` or `ml-dsa-65`), `publicKeyPem`, `capabilities` (the actions the approver may grant), and optionally `validFrom`, `validUntil` (the same window rules as `keys`) and `revoked` (`true` or `false`, default `false`). If omitted, no approver is trusted, so a record that embeds an approval is refused. The trust file's own signature covers the section.
+
 The fields `allowLegacyOnly` and `allowLegacyV2` were removed under decision D24. A trust file that still sets either one is rejected as a read error (exit code 2), so an old file cannot silently change what is accepted. Remove them.
 
 A file that breaks any of these rules is rejected as a read error (exit code 2).
@@ -61,7 +63,7 @@ A file that breaks any of these rules is rejected as a read error (exit code 2).
 The command prints one line of JSON:
 
 ```json
-{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null},"trustSigned":false,"correspondence":{"status":"not_checked","executions":[]}}
+{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null,"approvals":null},"trustSigned":false,"correspondence":{"status":"not_checked","executions":[]}}
 ```
 
 - `valid`: `true` only if every check that ran passed.
@@ -69,6 +71,7 @@ The command prints one line of JSON:
 - `checks.trustRecordHash`: whether the hash matched the six canonical fields.
 - `checks.signatures`: whether the `signatures` array passed the rules in [Hybrid signatures](#hybrid-signatures), including the cutover.
 - `checks.authorization`: whether the embedded execution authorization's own signature verifies. `true` or `false` when the record embeds one; `null` when it has none. See [Execution authorization](#execution-authorization-d29).
+- `checks.approvals`: whether every approval the record embeds verifies against the record's own intent and the trust file's `approvers`. `true` or `false` when the record embeds approvals; `null` when it has none. See [Approvals in a record](#approvals-in-a-record-d39).
 - `correspondence`: a separate report on whether what was dispatched is what was authorized. It does not change `valid` or the exit code. See the README.
 
 If the record is not a JSON object, the result is `{"valid":false,"errors":["record must be a JSON object"],"checks":{}}`.
@@ -149,6 +152,20 @@ The record verdict depends on this check:
 - A record with no authorization is not refused. Core leaves the field out for a transaction that never reached execution, so `checks.authorization` is `null`.
 
 The check is also exported on its own as `verifyAuthorizationSignature` (Node) and `verify_authorization_signature` (Python).
+
+## Approvals in a record (D39)
+
+A trust record may embed the signed approvals its action relied on, in `approvals`. The whole-record signatures cover this field, so an approval cannot be swapped or stripped without breaking them.
+
+Each embedded approval must verify, or the record is refused, and the reason is listed as `approval: ...`:
+
+- its keys are in the trust file's `approvers`, and were valid when the record was created (`createdAt`): inside their window, and not revoked;
+- its signatures verify, and each names the algorithm of its key's own type (the downgrade guard);
+- its capability is the record's `transaction.intent.action`, the approver may grant it, and its request digest matches the record's intent (`action`, `target`, `parameters`).
+
+The resource and the scope are not checked for a record, because the record does not hold the policy that names them. The nonce is not consumed, because a record check is not a use of the approval. A record with no `approvals` is not refused, and `checks.approvals` is `null`.
+
+Node: `verifyExecutionTrustRecord(record, keys, { approvers })`. Python: `verify_execution_trust_record(record, keys, hybrid_required_from, approvers)`. The CLI reads `approvers` from the trust file.
 
 ## Approvals (standalone)
 

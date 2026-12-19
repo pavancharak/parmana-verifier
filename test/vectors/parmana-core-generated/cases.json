@@ -250,6 +250,33 @@
           "signatures": false
         }
       }
+    },
+    {
+      "name": "approval record: embedded approvals verify against the trust file's approvers",
+      "record": "approval-record.json",
+      "trust": "approval-trust.json",
+      "expect": {
+        "valid": true,
+        "checks": {
+          "trustRecordHash": true,
+          "signatures": true,
+          "approvals": true
+        },
+        "correspondence": "not_checked"
+      }
+    },
+    {
+      "name": "approval record: an approval made for another intent refuses the record, though its signatures verify",
+      "record": "approval-record-wrong-intent.json",
+      "trust": "approval-trust.json",
+      "expect": {
+        "valid": false,
+        "checks": {
+          "signatures": true,
+          "approvals": false
+        },
+        "errorIncludes": "approval: the request does not match"
+      }
     }
   ]
 }

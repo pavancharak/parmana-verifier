@@ -100,6 +100,71 @@ export class MemoryNonceStore {
 }
 
 /**
+ * Verifies the approval a trust record embeds (D39). The record gives the intent it was made for, so the
+ * check binds the approval to that intent: the capability, the grant to the approver, and the request
+ * digest. The resource and the scope are not checked, because the record does not hold the policy that
+ * names them. The check uses the record's own time, createdAt, so an approval that has since expired still
+ * proves the action was approved in time. The nonce is not consumed: this is a check of the record.
+ *
+ * @param {object} approval  An approval the record embeds.
+ * @param {object} record    The trust record. Its transaction.intent is the request.
+ * @param {object[]} approvers The approvers section of the trust file.
+ */
+export function verifyRecordApproval(approval, record, approvers) {
+  const intent = record?.transaction?.intent;
+  if (
+    intent === undefined ||
+    intent === null ||
+    typeof intent.action !== "string"
+  ) {
+    return {
+      valid: false,
+      checks: {},
+      errors: ["the record has no intent to check the approval against."],
+      notChecked: [],
+    };
+  }
+  // The keys the approval is signed with must be valid when the record was created (D39): inside
+  // their validFrom and validUntil window, and not revoked.
+  const created = Date.parse(record.createdAt);
+  const used = new Set(
+    approval?.payload?.version === 2
+      ? [approval.payload.issuer?.keyId]
+      : (approval?.signatures ?? []).map((entry) => entry?.keyId),
+  );
+  const outside = approvers.filter(
+    (key) =>
+      used.has(key.keyId) &&
+      key.approverId === approval?.payload?.issuer?.approverId &&
+      (key.revoked === true ||
+        (key.validFrom && Date.parse(key.validFrom) > created) ||
+        (key.validUntil && Date.parse(key.validUntil) <= created)),
+  );
+  if (outside.length > 0) {
+    return {
+      valid: false,
+      checks: { keyWindowValid: false },
+      errors: [
+        `the approver key ${outside[0].keyId} was not valid when the record was created (it is revoked, or outside its validity window).`,
+      ],
+      notChecked: [],
+    };
+  }
+
+  return verifyApprovalSignature(approval, approvers, {
+    now: record.createdAt,
+    request: {
+      action: intent.action,
+      requestFacts: {
+        action: intent.action,
+        intentTarget: intent.target,
+        intentParameters: intent.parameters,
+      },
+    },
+  });
+}
+
+/**
  * Verifies an approval offline.
  *
  * @param {object} approval  A version 3 `{ payload, signatures }`, or a version 2
@@ -228,9 +293,15 @@ export function verifyApprovalSignature(approval, issuers, options = {}) {
       errors.push("the issuer may not grant this capability.");
     }
 
-    checks.resourceMatches = payload.resourceId === request.resourceId;
-    if (!checks.resourceMatches) {
-      errors.push("the approval covers a different resource.");
+    // The resource and the scope are checked only when the caller gives them. A trust record
+    // does not hold the policy that names the resource and the scope, so a record check omits both.
+    if (request.resourceId !== undefined) {
+      checks.resourceMatches = payload.resourceId === request.resourceId;
+      if (!checks.resourceMatches) {
+        errors.push("the approval covers a different resource.");
+      }
+    } else {
+      notChecked.push("resource");
     }
 
     checks.requestMatches =
@@ -239,12 +310,16 @@ export function verifyApprovalSignature(approval, issuers, options = {}) {
       errors.push("the request does not match the one the approver reviewed.");
     }
 
-    checks.scopeSatisfied =
-      (request.scopeField === undefined ||
-        payload.scope?.field === request.scopeField) &&
-      approvalScopeSatisfied(request.requestedValue, payload.scope ?? {});
-    if (!checks.scopeSatisfied) {
-      errors.push("the requested value is outside the approval's scope.");
+    if (request.requestedValue !== undefined) {
+      checks.scopeSatisfied =
+        (request.scopeField === undefined ||
+          payload.scope?.field === request.scopeField) &&
+        approvalScopeSatisfied(request.requestedValue, payload.scope ?? {});
+      if (!checks.scopeSatisfied) {
+        errors.push("the requested value is outside the approval's scope.");
+      }
+    } else {
+      notChecked.push("scope");
     }
   } else {
     notChecked.push("request");

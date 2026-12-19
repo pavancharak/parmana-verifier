@@ -19,7 +19,7 @@ test("a correctly hashed and signed record verifies", () => {
   const result = verifyExecutionTrustRecord(record, trustSet(trustEntry("test-key", "ed25519", key)));
   assert.equal(result.valid, true);
   assert.deepEqual(result.errors, []);
-  assert.deepEqual(result.checks, { trustRecordHash: true, signatures: true, authorization: null });
+  assert.deepEqual(result.checks, { trustRecordHash: true, signatures: true, authorization: null, approvals: null });
 });
 
 test("changing a signed field breaks the hash and the signature", () => {

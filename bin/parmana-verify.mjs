@@ -172,6 +172,7 @@ if (unsigned) {
 
 const result = verifyExecutionTrustRecord(proof, policy.keys, {
   hybridRequiredFrom: policy.hybridRequiredFrom ?? undefined,
+  approvers: policy.approvers,
 });
 
 // The correspondence report does not change `valid` or the exit code (see src/correspondence.mjs).

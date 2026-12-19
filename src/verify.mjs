@@ -32,6 +32,7 @@ import {
   verify as verifySignature,
 } from "node:crypto";
 import { canonicalBytes } from "./canonical.mjs";
+import { verifyRecordApproval } from "./approval.mjs";
 import { fingerprintOfKey } from "./trust.mjs";
 import { parseTimestamp } from "./timestamp.mjs";
 
@@ -160,10 +161,36 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
     }
   }
 
+  // Embedded approvals must verify against the record's own intent and the trust file's approvers (D39).
+  // A record with none is not refused: core leaves the field out when no approval was used, so the check is
+  // reported as null. When any is present, every one must verify. The approval is covered by the record's
+  // signatures, so it cannot be swapped or stripped without breaking them.
+  let approvalsValid = null;
+
+  if (Array.isArray(record.approvals) && record.approvals.length > 0) {
+    approvalsValid = true;
+    const approvers = options.approvers ?? [];
+
+    for (const approval of record.approvals) {
+      const result = verifyRecordApproval(approval, record, approvers);
+      if (!result.valid) {
+        approvalsValid = false;
+        for (const error of result.errors) {
+          errors.push(`approval: ${error}`);
+        }
+      }
+    }
+  }
+
   return {
-    valid: hashValid && signaturesValid && authorizationValid !== false,
+    valid: hashValid && signaturesValid && authorizationValid !== false && approvalsValid !== false,
     errors,
-    checks: { trustRecordHash: hashValid, signatures: signaturesValid, authorization: authorizationValid },
+    checks: {
+      trustRecordHash: hashValid,
+      signatures: signaturesValid,
+      authorization: authorizationValid,
+      approvals: approvalsValid,
+    },
   };
 }
 

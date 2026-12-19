@@ -17,7 +17,7 @@ Status as of 2026-12-11.
 
 ## Open
 
-- **Offline checks for approvals, step-up authorizations and source answers (D29).** Approvals are done as standalone checks in both verifiers, for versions 2 and 3, with a nonce store: `verifyApprovalSignature` (Node) and `verify_approval_signature` (Python), with parmana-core's vectors in `test/vectors/approval`. Still open: (1) whether a failing approval refuses a record. That needs a record that embeds or names its approval, which is a change to the record format in parmana-core, and it needs an owner decision. (2) Step-up authorizations and source answers. Each needs its own vectors and the same decision.
+- **Offline checks for approvals, step-up authorizations and source answers (D29).** Approvals are checked standalone in both verifiers, for versions 2 and 3, with a nonce store. A trust record now embeds its approvals and refuses a record whose approval does not verify (D39): the `approvers` section of the trust file, the `approvals` field, and `checks.approvals`. Still open: (1) step-up authorizations and source answers. Each needs its own vectors and the same decision. (2) Core's runtime must populate `approvals` on the record for each action that used one; this is in parmana-core (D39), and the verifier's fixtures show the shape.
 - **Schema v3 records (issue #27).** Closed on 2026-11-15. Both verifiers read and verify schema version 3, and the fixtures are in `test/vectors/parmana-core-generated`. The fixtures were exported by parmana-core's test harness, not by the deployed server.
 - **Node version.** ML-DSA-65 (`ml-dsa-65`) checks need Node 24 or later with OpenSSL 3.5 or later. On an earlier Node, a record signed with `ml-dsa-65` is refused with an error that says so, not accepted.
 

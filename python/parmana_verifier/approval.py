@@ -238,11 +238,12 @@ def verify_approval_signature(
         if not checks["capabilityGranted"]:
             errors.append("the issuer may not grant this capability.")
 
-        checks["resourceMatches"] = payload.get("resourceId") == request.get(
-            "resourceId"
-        )
-        if not checks["resourceMatches"]:
-            errors.append("the approval covers a different resource.")
+        if request.get("resourceId") is not None:
+            checks["resourceMatches"] = payload.get("resourceId") == request["resourceId"]
+            if not checks["resourceMatches"]:
+                errors.append("the approval covers a different resource.")
+        else:
+            not_checked.append("resource")
 
         checks["requestMatches"] = payload.get(
             "requestDigest"
@@ -250,13 +251,16 @@ def verify_approval_signature(
         if not checks["requestMatches"]:
             errors.append("the request does not match the one the approver reviewed.")
 
-        scope = payload.get("scope") if isinstance(payload.get("scope"), dict) else {}
-        checks["scopeSatisfied"] = (
-            request.get("scopeField") is None
-            or scope.get("field") == request.get("scopeField")
-        ) and approval_scope_satisfied(request.get("requestedValue"), scope)
-        if not checks["scopeSatisfied"]:
-            errors.append("the requested value is outside the approval's scope.")
+        if request.get("requestedValue") is not None:
+            scope = payload.get("scope") if isinstance(payload.get("scope"), dict) else {}
+            checks["scopeSatisfied"] = (
+                request.get("scopeField") is None
+                or scope.get("field") == request.get("scopeField")
+            ) and approval_scope_satisfied(request["requestedValue"], scope)
+            if not checks["scopeSatisfied"]:
+                errors.append("the requested value is outside the approval's scope.")
+        else:
+            not_checked.append("scope")
     else:
         not_checked.append("request")
 
@@ -289,3 +293,57 @@ def _as_datetime(value):
     if parsed is None:
         raise ValueError("now must be a datetime or an ISO-8601 time with a zone")
     return parsed
+
+
+def verify_record_approval(approval, record, approvers):
+    """Verifies an approval a trust record embeds (D39). Mirrors verifyRecordApproval in src/approval.mjs.
+
+    The record's transaction.intent is the request. The approval's keys must have been valid at the record's
+    createdAt: inside validFrom and validUntil, and not revoked. Resource and scope are not checked, and the
+    nonce is not consumed.
+    """
+    intent = (record.get("transaction") or {}).get("intent")
+    if not isinstance(intent, dict) or not isinstance(intent.get("action"), str):
+        return _result(False, {}, ["the record has no intent to check the approval against."], [])
+
+    created = parse_timestamp(record.get("createdAt"))
+    payload = approval.get("payload") if isinstance(approval, dict) else None
+    issuer = payload.get("issuer") if isinstance(payload, dict) and isinstance(payload.get("issuer"), dict) else {}
+    if isinstance(payload, dict) and payload.get("version") == 2:
+        used = {issuer.get("keyId")}
+    else:
+        used = {entry.get("keyId") for entry in (approval.get("signatures") or []) if isinstance(entry, dict)}
+
+    if created is not None:
+        for key in approvers or []:
+            if key.get("keyId") not in used or key.get("approverId") != issuer.get("approverId"):
+                continue
+            valid_from = parse_timestamp(key["validFrom"]) if key.get("validFrom") else None
+            valid_until = parse_timestamp(key["validUntil"]) if key.get("validUntil") else None
+            outside = (valid_from is not None and valid_from > created) or (
+                valid_until is not None and valid_until <= created
+            )
+            if key.get("revoked") is True or outside:
+                return _result(
+                    False,
+                    {"keyWindowValid": False},
+                    [
+                        f"the approver key {key['keyId']} was not valid when the record was created (it is revoked, or outside its validity window)."
+                    ],
+                    [],
+                )
+
+    return verify_approval_signature(
+        approval,
+        approvers or [],
+        now=record.get("createdAt"),
+        request={
+            "action": intent["action"],
+            "requestFacts": {
+                "action": intent["action"],
+                "intentTarget": intent.get("target"),
+                "intentParameters": intent.get("parameters"),
+            },
+        },
+    )
+

@@ -82,7 +82,7 @@ def test_server_signed_v3_hybrid_record_verifies():
     trust = parse_trust_policy(load("trust-v3-hybrid.json"))
     result = verify_execution_trust_record(record, trust.keys, trust.hybrid_required_from)
     assert result["valid"] is True, result["errors"]
-    assert result["checks"] == {"trustRecordHash": True, "signatures": True, "authorization": None}
+    assert result["checks"] == {"trustRecordHash": True, "signatures": True, "authorization": None, "approvals": None}
 
 
 def test_server_signed_v3_single_record_verifies_with_one_entry():
@@ -107,7 +107,7 @@ def test_changed_updated_at_is_caught_by_the_signatures_alone():
     record["updatedAt"] = "2026-02-01T00:00:00.000Z"
     trust = parse_trust_policy(load("trust-v3-hybrid.json"))
     result = verify_execution_trust_record(record, trust.keys, trust.hybrid_required_from)
-    assert result["checks"] == {"trustRecordHash": True, "signatures": False, "authorization": None}
+    assert result["checks"] == {"trustRecordHash": True, "signatures": False, "authorization": None, "approvals": None}
 
 
 def test_server_signed_record_with_a_field_added_after_signing_is_rejected():
@@ -219,7 +219,7 @@ def test_raw_signature_verifies(key):
     trust = trust_map(trust_entry("main", key))
     record = signed_record(key, "main", {"a": 1})
     result = verify_execution_trust_record(record, trust)
-    assert result == {"valid": True, "errors": [], "checks": {"trustRecordHash": True, "signatures": True, "authorization": None}}
+    assert result == {"valid": True, "errors": [], "checks": {"trustRecordHash": True, "signatures": True, "authorization": None, "approvals": None}}
 
 
 def test_single_entry_is_accepted_without_a_cutover(key):

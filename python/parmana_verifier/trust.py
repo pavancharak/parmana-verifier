@@ -37,6 +37,7 @@ class TrustEntry:
 class TrustPolicy:
     keys: dict = field(default_factory=dict)
     hybrid_required_from: Optional[str] = None
+    approvers: list = field(default_factory=list)
 
 
 def key_fingerprint(public_key_pem):
@@ -123,4 +124,63 @@ def parse_trust_policy(document):
             compromised=compromised,
         )
 
-    return TrustPolicy(keys=keys, hybrid_required_from=hybrid_required_from)
+    return TrustPolicy(
+        keys=keys,
+        hybrid_required_from=hybrid_required_from,
+        approvers=_parse_approvers(document.get("approvers")),
+    )
+
+
+_APPROVER_ALGORITHMS = ("ed25519", "ml-dsa-65")
+
+
+def _parse_approvers(section):
+    """The approvers section (decision D39). Mirrors parseApprovers in src/trust.mjs.
+
+    Each key is valid for a record created inside its validFrom and validUntil window, and not when revoked.
+    """
+    if section is None:
+        return []
+    if not isinstance(section, list):
+        raise ValueError("approvers must be an array")
+
+    seen = set()
+    approvers = []
+    for index, entry in enumerate(section):
+        at = f"approvers[{index}]"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{at} must be an object")
+        if not isinstance(entry.get("approverId"), str) or entry["approverId"] == "":
+            raise ValueError(f"{at}.approverId must be a non-empty string")
+        if not isinstance(entry.get("keyId"), str) or entry["keyId"] == "":
+            raise ValueError(f"{at}.keyId must be a non-empty string")
+        identity = (entry["approverId"], entry["keyId"])
+        if identity in seen:
+            raise ValueError(f'duplicate approver key "{entry["keyId"]}" for "{entry["approverId"]}"')
+        seen.add(identity)
+        if entry.get("algorithm") not in _APPROVER_ALGORITHMS:
+            raise ValueError(f"{at}.algorithm must be one of {', '.join(_APPROVER_ALGORITHMS)}")
+        if not isinstance(entry.get("publicKeyPem"), str):
+            raise ValueError(f"{at}.publicKeyPem must be a PEM string")
+        capabilities = entry.get("capabilities")
+        if not isinstance(capabilities, list) or not all(isinstance(item, str) for item in capabilities):
+            raise ValueError(f"{at}.capabilities must be an array of strings")
+        for window in ("validFrom", "validUntil"):
+            value = entry.get(window)
+            if value is not None and (not isinstance(value, str) or parse_timestamp(value) is None):
+                raise ValueError(f"{at}.{window} must be an ISO timestamp or null")
+        if "revoked" in entry and not isinstance(entry["revoked"], bool):
+            raise ValueError(f"{at}.revoked must be true or false")
+        approvers.append(
+            {
+                "approverId": entry["approverId"],
+                "keyId": entry["keyId"],
+                "algorithm": entry["algorithm"],
+                "publicKeyPem": entry["publicKeyPem"],
+                "capabilities": capabilities,
+                "validFrom": entry.get("validFrom"),
+                "validUntil": entry.get("validUntil"),
+                "revoked": entry.get("revoked") is True,
+            }
+        )
+    return approvers

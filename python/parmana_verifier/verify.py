@@ -36,6 +36,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PublicKey
 
+from .approval import verify_record_approval
 from .canonical import canonical_bytes
 from .timestamps import parse_timestamp
 from .trust import fingerprint_of_key
@@ -75,7 +76,7 @@ def hybrid_message(record):
     return canonical_bytes(covered)
 
 
-def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None):
+def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None, approvers=None):
     """Verify a record against a trust set (a dict keyId -> TrustEntry).
 
     hybrid_required_from is the optional cutover from the trust file. Returns a dict with valid, errors and
@@ -148,10 +149,29 @@ def verify_execution_trust_record(record, trust_keys, hybrid_required_from=None)
         authorization_valid = authorization["valid"]
         errors.extend(f"authorization: {error}" for error in authorization["errors"])
 
+    # Embedded approvals must verify against the record's intent and the trust file's approvers (D39). A record
+    # with none is reported as None (not checked). When any is present, every one must verify.
+    approvals_valid = None
+
+    if isinstance(record.get("approvals"), list) and len(record["approvals"]) > 0:
+        approvals_valid = True
+        for approval in record["approvals"]:
+            result = verify_record_approval(approval, record, approvers or [])
+            if not result["valid"]:
+                approvals_valid = False
+                errors.extend(f"approval: {error}" for error in result["errors"])
+
     return {
-        "valid": bool(hash_valid and signatures_valid and authorization_valid is not False),
+        "valid": bool(
+            hash_valid and signatures_valid and authorization_valid is not False and approvals_valid is not False
+        ),
         "errors": errors,
-        "checks": {"trustRecordHash": hash_valid, "signatures": signatures_valid, "authorization": authorization_valid},
+        "checks": {
+            "trustRecordHash": hash_valid,
+            "signatures": signatures_valid,
+            "authorization": authorization_valid,
+            "approvals": approvals_valid,
+        },
     }
 
 
