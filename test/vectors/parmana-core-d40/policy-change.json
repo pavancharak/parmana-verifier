@@ -1,0 +1,57 @@
+{
+  "keys": [
+    {
+      "keyId": "parmana-default",
+      "algorithm": "ed25519",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAa1LTTHdZHpOQ727eQy0WlrHzH7nO0OvlF/W/7X2mHlo=\n-----END PUBLIC KEY-----\n",
+      "fingerprint": "sha256:6ee99adad2678b80b5f28e03c45619a40f37bbd6ef3d31d3b209e4abb6c50470",
+      "validFrom": "2026-01-01T00:00:00.000Z",
+      "validUntil": null,
+      "compromised": false
+    }
+  ],
+  "approvers": [
+    {
+      "approverId": "checker-1",
+      "keyId": "checker-step-up-1",
+      "algorithm": "ed25519",
+      "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEARoQrAx/VnGWFK/CFfZBEw0GLVkcQCr8F545DTtbj94I=\n-----END PUBLIC KEY-----\n",
+      "capabilities": [],
+      "validFrom": "2026-01-01T00:00:00.000Z",
+      "validUntil": null,
+      "revoked": false
+    }
+  ],
+  "record": {
+    "policyChangeApprovalRecordId": "pcar-d40-1",
+    "pendingPolicyChangeId": "ppc-d40-1",
+    "policyName": "payment-limit",
+    "policyVersion": "2.0.0",
+    "proposedBy": "maker-1",
+    "approvedBy": "checker-1",
+    "approverKeyId": "5f0a551edd1da99e6fd8a2298cf554f3a6b13844eedaf575bb0f12e1033381f3",
+    "proposedAt": "2026-12-19T09:50:00.000Z",
+    "approvedAt": "2026-12-19T10:01:00.000Z",
+    "contentHashBefore": "sha256-before",
+    "contentHashAfter": "sha256-after",
+    "stepUpAuthorization": {
+      "payload": {
+        "version": 1,
+        "nonce": "nonce-d40-step-up-1",
+        "pendingPolicyChangeId": "ppc-d40-1",
+        "action": "approve",
+        "authorizedAt": "2026-12-19T10:00:00.000Z",
+        "expiresAt": "2026-12-19T10:05:00.000Z"
+      },
+      "signature": "mwxvVL9ao1FGv/itnjyeN4m4Ajh4TChN9ljvgeg8qda6SOtJ04Tpyu5KRWnRy8EJad3h00XaHmR9l8j4jCyMDw==",
+      "keyId": "checker-step-up-1",
+      "algorithm": "ed25519"
+    },
+    "signature": {
+      "algorithm": "ed25519",
+      "keyId": "parmana-default",
+      "value": "WKkloGpu3Uaub3WWpklzWoGEjOIwdfoltGOG8XbYqauBiR6f9LMcVj1bOghmYqWLMs1SZP++v9Q4zjgRX6vKBQ==",
+      "signedAt": "2026-12-19T10:01:00.000Z"
+    }
+  }
+}

@@ -74,10 +74,26 @@ export function parseTrustPolicy(document) {
     }
   }
 
+  const trustKeys = parseKeyEntries(document.keys, "keys");
+  const sources = parseSources(document.sources);
+
+  const approvers = parseApprovers(document.approvers);
+
+  return { keys: trustKeys, hybridRequiredFrom, approvers, sources };
+}
+
+// Parses a list of key entries into a Map keyId -> entry. Used for the keys section and, with
+// requireSource, for the sources section (D29 step 13): each source key names the business source it
+// belongs to.
+function parseKeyEntries(list, label, requireSource = false) {
+  if (!Array.isArray(list)) {
+    throw new Error(`${label} must be an array`);
+  }
+
   const trustKeys = new Map();
 
-  for (const [index, entry] of document.keys.entries()) {
-    const at = `keys[${index}]`;
+  for (const [index, entry] of list.entries()) {
+    const at = `${label}[${index}]`;
 
     if (entry === null || typeof entry !== "object") {
       throw new Error(`${at} must be an object`);
@@ -88,7 +104,11 @@ export function parseTrustPolicy(document) {
     }
 
     if (trustKeys.has(entry.keyId)) {
-      throw new Error(`duplicate keyId "${entry.keyId}"`);
+      throw new Error(`duplicate keyId "${entry.keyId}" in ${label}`);
+    }
+
+    if (requireSource && (typeof entry.source !== "string" || entry.source === "")) {
+      throw new Error(`${at}.source must be a non-empty string`);
     }
 
     if (!ALGORITHM_NAMES.includes(entry.algorithm)) {
@@ -135,6 +155,7 @@ export function parseTrustPolicy(document) {
 
     trustKeys.set(entry.keyId, {
       keyId: entry.keyId,
+      ...(requireSource ? { source: entry.source } : {}),
       algorithm: entry.algorithm,
       publicKeyPem: entry.publicKeyPem,
       fingerprint: entry.fingerprint,
@@ -143,10 +164,18 @@ export function parseTrustPolicy(document) {
       compromised: entry.compromised ?? false,
     });
   }
+  return trustKeys;
+}
 
-  const approvers = parseApprovers(document.approvers);
+// The sources section (D29 step 13): the keys that business source answers embedded in an authorization
+// may be signed with. Each entry names the source it belongs to. Optional: absent, no source answer can be
+// checked, and a record whose authorization carries one is refused.
+function parseSources(section) {
+  if (section === undefined || section === null) {
+    return new Map();
+  }
 
-  return { keys: trustKeys, hybridRequiredFrom, approvers };
+  return parseKeyEntries(section, "sources", true);
 }
 
 // The approvers section (decision D39): the keys that approvals embedded in a record may be signed with.

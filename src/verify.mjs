@@ -25,24 +25,13 @@
 // The verifier reads no environment variables, no private keys, and makes no
 // network calls.
 
-import {
-  createHash,
-  createPublicKey,
-  generateKeyPairSync,
-  verify as verifySignature,
-} from "node:crypto";
+import { createHash, createPublicKey } from "node:crypto";
 import { canonicalBytes } from "./canonical.mjs";
 import { verifyRecordApproval } from "./approval.mjs";
-import { fingerprintOfKey } from "./trust.mjs";
+import { verifyBusinessConditions } from "./source-answer.mjs";
 import { parseTimestamp } from "./timestamp.mjs";
+import { verifyEntry, verifyEnvelope, missingRequiredSigners } from "./signatures.mjs";
 
-const ALGORITHMS = {
-  ed25519: { keyType: "ed25519", commitment: true },
-  "ml-dsa-65": { keyType: "ml-dsa-65", commitment: false },
-};
-
-const RAW_MESSAGE_LIMIT_BYTES = 4096;
-const COMMITMENT_PREFIX = Buffer.from("PARMANA-ED25519-LARGE-MESSAGE-V1\0", "utf8");
 const WHOLE_RECORD_SCHEMA_VERSION = 3;
 
 // Top-level fields that a version 3 message does not cover. verifications and
@@ -182,14 +171,34 @@ export function verifyExecutionTrustRecord(record, trustKeys, options = {}) {
     }
   }
 
+  // Business source answers carried on the authorization (D40) must verify against the trust file's sources.
+  // A record with none is reported as null. A source answer with no sources section to check it against is
+  // refused, because it cannot be shown to be signed by its source.
+  let sourceAnswersValid = null;
+  const conditions = record.authorization?.payload?.businessConditions;
+
+  if (Array.isArray(conditions) && conditions.some((condition) => condition?.sourceAnswer !== undefined)) {
+    const result = verifyBusinessConditions(conditions, options.sources ?? new Map());
+    sourceAnswersValid = result.valid;
+    for (const error of result.errors) {
+      errors.push(`source answer: ${error}`);
+    }
+  }
+
   return {
-    valid: hashValid && signaturesValid && authorizationValid !== false && approvalsValid !== false,
+    valid:
+      hashValid &&
+      signaturesValid &&
+      authorizationValid !== false &&
+      approvalsValid !== false &&
+      sourceAnswersValid !== false,
     errors,
     checks: {
       trustRecordHash: hashValid,
       signatures: signaturesValid,
       authorization: authorizationValid,
       approvals: approvalsValid,
+      sourceAnswers: sourceAnswersValid,
     },
   };
 }
@@ -202,179 +211,6 @@ function isAtOrAfterCutover(createdAt, hybridRequiredFrom) {
   const created = parseTimestamp(createdAt);
 
   return !Number.isNaN(created) && created >= parseTimestamp(hybridRequiredFrom);
-}
-
-function verifyEnvelope(entries, message, context, errors) {
-  if (!Array.isArray(entries) || !entries.every(isSignatureEntry)) {
-    errors.push("malformed signatures: expected an array of entries with string algorithm, keyId and signature.");
-    return false;
-  }
-
-  if (entries.length < 1 || entries.length > 2) {
-    errors.push(`signatures array has ${entries.length} entries, need one or two.`);
-    return false;
-  }
-
-  const seen = new Set();
-  let allValid = true;
-
-  for (const entry of entries) {
-    if (seen.has(entry.algorithm)) {
-      errors.push(`duplicate algorithm in signatures array: ${entry.algorithm}.`);
-      allValid = false;
-      continue;
-    }
-
-    seen.add(entry.algorithm);
-    allValid = verifyEntry(entry, message, context, errors) && allValid;
-  }
-
-  return allValid;
-}
-
-// Accepts { algorithm, keyId, signature } entries.
-function verifyEntry(entry, message, context, errors) {
-  const algorithm = ALGORITHMS[entry.algorithm];
-
-  if (!algorithm) {
-    errors.push(`unsupported algorithm: ${entry.algorithm}.`);
-    return false;
-  }
-
-  const trusted = context.trustKeys.get(entry.keyId);
-
-  if (!trusted) {
-    errors.push(`no trusted key for keyId "${entry.keyId}".`);
-    return false;
-  }
-
-  if (trusted.algorithm !== entry.algorithm) {
-    errors.push(`keyId "${entry.keyId}" is trusted for ${trusted.algorithm}, not ${entry.algorithm}.`);
-    return false;
-  }
-
-  if (trusted.compromised) {
-    errors.push(`keyId "${entry.keyId}" is marked compromised; its signatures are not accepted.`);
-    return false;
-  }
-
-  if (!withinValidityWindow(trusted, context.createdAt)) {
-    errors.push(`createdAt ${context.createdAt} is outside the validity window of keyId "${entry.keyId}".`);
-    return false;
-  }
-
-  if (entry.algorithm === "ml-dsa-65" && !mlDsaSupported()) {
-    errors.push("algorithm ml-dsa-65 needs Node 24 or later with OpenSSL 3.5 or later.");
-    return false;
-  }
-
-  let publicKey;
-
-  try {
-    publicKey = createPublicKey(trusted.publicKeyPem);
-  } catch {
-    errors.push(`public key for keyId "${entry.keyId}" is not a valid PEM key.`);
-    return false;
-  }
-
-  if (fingerprintOfKey(publicKey) !== trusted.fingerprint) {
-    errors.push(`public key for keyId "${entry.keyId}" does not match its pinned fingerprint.`);
-    return false;
-  }
-
-  if (publicKey.asymmetricKeyType !== algorithm.keyType) {
-    errors.push(`public key for keyId "${entry.keyId}" has type ${publicKey.asymmetricKeyType}, expected ${algorithm.keyType}.`);
-    return false;
-  }
-
-  const sigBytes = Buffer.from(entry.signature, "base64");
-
-  const rawValid = safeVerify(message, sigBytes, publicKey);
-
-  const commitmentValid =
-    !rawValid &&
-    algorithm.commitment &&
-    message.length > RAW_MESSAGE_LIMIT_BYTES &&
-    safeVerify(commitment(message), sigBytes, publicKey);
-
-  if (!rawValid && !commitmentValid) {
-    errors.push(`signature verification failed for keyId "${entry.keyId}" (${entry.algorithm}).`);
-    return false;
-  }
-
-  return true;
-}
-
-// The keyIds that were required to sign: trusted, not compromised, inside their window at createdAt, and
-// not among the entries. A record is refused when any is missing.
-function missingRequiredSigners(entries, context) {
-  const signed = new Set(entries.map((entry) => entry.keyId));
-  const missing = [];
-
-  for (const [keyId, trusted] of context.trustKeys) {
-    if (trusted.compromised) {
-      continue;
-    }
-
-    if (withinValidityWindow(trusted, context.createdAt) && !signed.has(keyId)) {
-      missing.push(keyId);
-    }
-  }
-
-  return missing;
-}
-
-function withinValidityWindow(trusted, createdAt) {
-  const at = parseTimestamp(createdAt);
-
-  if (Number.isNaN(at)) {
-    return false;
-  }
-
-  if (at < parseTimestamp(trusted.validFrom)) {
-    return false;
-  }
-
-  return trusted.validUntil === null || at < parseTimestamp(trusted.validUntil);
-}
-
-function commitment(message) {
-  return Buffer.concat([
-    COMMITMENT_PREFIX,
-    createHash("sha512").update(message).digest(),
-  ]);
-}
-
-function safeVerify(message, sigBytes, publicKey) {
-  try {
-    return verifySignature(null, Buffer.from(message), publicKey, sigBytes);
-  } catch {
-    return false;
-  }
-}
-
-let mlDsa;
-
-function mlDsaSupported() {
-  if (mlDsa === undefined) {
-    try {
-      generateKeyPairSync("ml-dsa-65");
-      mlDsa = true;
-    } catch {
-      mlDsa = false;
-    }
-  }
-
-  return mlDsa;
-}
-
-function isSignatureEntry(value) {
-  return (
-    isObject(value) &&
-    typeof value.algorithm === "string" &&
-    typeof value.keyId === "string" &&
-    typeof value.signature === "string"
-  );
 }
 
 function isObject(value) {
