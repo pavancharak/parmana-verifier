@@ -132,7 +132,8 @@ jobs:
       - name: Publish the npm package
         run: |
           version="${TAG#verifier-v}"
-          npm publish "release-dist/parmana-verifier-$version.tgz" --access public --provenance
+          # A path with a slash and no leading ./ is read as a GitHub shorthand, so keep ./.
+          npm publish "./release-dist/parmana-verifier-$version.tgz" --access public --provenance
 
   publish-pypi:
     needs: build
