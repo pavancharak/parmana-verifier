@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+## [6.0.6] - 2026-12-22
+
+- **Release: CI publishes the packages.** On a published `verifier-v6.0.6` release, the release workflow downloads the npm and PyPI files attached to the release, checks them against the build's SHA-256 hashes, and publishes those exact files with trusted publishing. Publishing no longer needs a manual step.
+
 - **Added (D40): business source answers and policy change step-up authorizations are checked offline.** An authorization's business condition may carry the source's signed answer (`sourceAnswer`). The trust file's new optional `sources` section lists the keys those answers are signed with, each naming its business source. A failing source answer refuses the record, reported as `source answer: ...`, and `checks.sourceAnswers` reports it (`null` when none is present). A policy change approval record carries the checker's step-up authorization (`stepUpAuthorization`), and `verifyPolicyChangeApproval` (Node) and `verify_policy_change_approval` (Python) check it against the checker key the record names, with its timing. The step-up nonce is single-use across records, so it is reported as not checked. Vectors are parmana-core's, in `test/vectors/parmana-core-d40`.
 - **Changed: the signature helpers move to `src/signatures.mjs` (Node) and `parmana_verifier/signatures.py` (Python)**, so the new modules share them. No behaviour change.
 - **Added: a trust record may embed the approvals it relied on, and a failing one refuses the record (D39).** A record's `approvals` field is checked against its own intent and the trust file's new `approvers` section, at the record's `createdAt`. `checks.approvals` reports it, `null` when no approval is embedded. The trust file's `approvers` section is optional, and when absent no approver is trusted. The result gains `checks.approvals`, so output for records with no approval changes by that one field.

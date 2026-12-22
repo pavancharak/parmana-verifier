@@ -4,9 +4,10 @@
 # made by GitHub's OIDC identity for this workflow, of which commit and workflow
 # produced each file and its SHA-256.
 #
-# It does not publish to npm or PyPI; publishing stays a separate, manual step.
-# The release's tag should be the commit the packages were published from
-# (for example sdk-v1.6.2 or verifier-v1.6.2).
+# On publish, the npm and PyPI jobs download the files attached above, check them
+# against the build job's SHA-256 hashes, and publish those exact files. They
+# run in the `release` environment, with trusted publishing (no stored token).
+# The release's tag is verifier-v<version>, for example verifier-v6.0.6.
 #
 # The Python package also depends on cryptography. Its SBOM is not written here
 # yet, so the wheel and source distribution are attached without one.
@@ -100,3 +101,70 @@ jobs:
     with:
       base64-subjects: ${{ needs.build.outputs.hashes }}
       upload-assets: true
+
+  publish-npm:
+    needs: build
+    runs-on: ubuntu-latest
+    # Trusted publishing is configured on npmjs.com for this repository, this
+    # workflow (release.yml) and the release environment. No npm token is stored.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing, with provenance
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+      EXPECTED: ${{ needs.build.outputs.hashes }}
+    steps:
+      - name: Download the npm package from the release
+        run: |
+          version="${TAG#verifier-v}"
+          mkdir release-dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release-dist --pattern "parmana-verifier-$version.tgz"
+          echo "$EXPECTED" | base64 -d > expected.txt
+
+      - name: Check the npm file matches the build job
+        run: |
+          cd release-dist
+          sha256sum -c ../expected.txt --ignore-missing --strict
+          test "$(sha256sum -- parmana-verifier-*.tgz | wc -l)" = 1
+
+      - name: Publish the npm package
+        run: |
+          version="${TAG#verifier-v}"
+          npm publish "release-dist/parmana-verifier-$version.tgz" --access public --provenance
+
+  publish-pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    # Trusted publishing: PyPI accepts this run's identity for the release
+    # environment, so no PyPI token is stored.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # PyPI trusted publishing
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+      EXPECTED: ${{ needs.build.outputs.hashes }}
+    steps:
+      - name: Download the Python packages from the release
+        run: |
+          version="${TAG#verifier-v}"
+          mkdir pypi-dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir pypi-dist \
+            --pattern "parmana_verifier-$version-py3-none-any.whl" \
+            --pattern "parmana_verifier-$version.tar.gz"
+          echo "$EXPECTED" | base64 -d > expected.txt
+
+      - name: Check the Python files match the build job
+        run: |
+          cd pypi-dist
+          sha256sum -c ../expected.txt --ignore-missing --strict
+          test "$(ls -1 | wc -l)" = 2
+
+      - name: Publish the Python packages to PyPI
+        # Pinned to the commit of v1.14.3, as parmana-core's release workflow is.
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: pypi-dist
