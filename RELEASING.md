@@ -14,21 +14,13 @@ On GitHub, go to Releases, choose **Draft a new release**, create the tag `verif
 
 Publishing the release runs `.github/workflows/release.yml`. It runs the tests, builds the npm and Python packages, writes an SBOM for the npm package, attaches the files to the release, and attaches signed SLSA provenance (`multiple.intoto.jsonl`). Wait for the run to be green. The release should show the npm tarball, its `.cdx.json` SBOM, the Python wheel and source distribution, and the provenance.
 
-## 3. Publish
+## 3. Publish (CI)
 
-Publishing to npm and PyPI is manual. Download the release's files and publish those exact files:
+Publishing runs in the same release workflow, after the build job. The `publish-npm` and `publish-pypi` jobs download the files attached to the release, check each file against the build job's SHA-256 hashes, and publish those exact files. They run in the `release` environment, using trusted publishing, so no token is stored.
 
-```bash
-npm login
-npm publish parmana-verifier-<version>.tgz --access public
-```
+Before the first CI publish, configure trusted publishers for this repository, workflow `release.yml` and environment `release`: on npmjs.com for `@parmana/verifier`, and on pypi.org for `parmana-verifier`. Create the `release` environment in the repository settings.
 
-```bash
-python -m pip install --upgrade twine
-python -m twine upload parmana_verifier-<version>-py3-none-any.whl parmana_verifier-<version>.tar.gz
-```
-
-Twine asks for a PyPI API token. Don't commit a token.
+If a publish job fails partway, check each registry with `npm view` and the PyPI page before anything else, and do not publish a version that is already live.
 
 ## 4. Check
 
