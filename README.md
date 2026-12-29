@@ -12,6 +12,10 @@ The records come from [Parmana core](https://github.com/pavancharak/parmana-core
 
 Test results, the security review scope and the changelog are listed under [Reports and evidence](#reports-and-evidence).
 
+## Where it fits
+
+Parmana has three repositories. [parmana-core](https://github.com/pavancharak/parmana-core) decides and signs the records. [parmana-executor](https://github.com/pavancharak/parmana-executor) carries out approved actions and calls the vendors. This repository only checks the records that core signs, and it needs nothing from the other two.
+
 ## Who it is for
 
 - **Auditors and reviewers** who need to confirm a record without relying on the system that produced it.
