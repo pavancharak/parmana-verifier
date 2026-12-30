@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+## [6.0.8]
+
+- Version aligned with the 6.0.8 SDK release. No change to verification behaviour.
+
 ## [6.0.6] - 2026-12-22
 
 - **Release: CI publishes the packages.** On a published `verifier-v6.0.6` release, the release workflow downloads the npm and PyPI files attached to the release, checks them against the build's SHA-256 hashes, and publishes those exact files with trusted publishing. Publishing no longer needs a manual step.
