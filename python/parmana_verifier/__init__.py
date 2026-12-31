@@ -19,4 +19,4 @@ __all__ = [
     "verify_execution_trust_record",
 ]
 
-__version__ = "6.0.8"
+__version__ = "6.0.9"
