@@ -1,5 +1,9 @@
 # Changelog
 
+## [6.0.9]
+
+- Version aligned with the 6.0.9 SDK release. No change to verification behaviour.
+
 ## [6.0.0] - 2026-12-04
 
 - **Breaking (CRYPTO-D2): ML-DSA-65 is named `ml-dsa-65`.** The algorithm name `dilithium3` is removed, with no alias and no verify-only fallback, because no signed records exist. Records and trust files must use `ml-dsa-65`. Core issues the new name only after this verifier is released.
