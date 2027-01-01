@@ -6,7 +6,8 @@ The npm package is `@parmana/verifier`. The Python package is `parmana-verifier`
 
 1. Bump the three version fields above.
 2. Add a `CHANGELOG.md` entry for the new version.
-3. Make sure CI is green on `main`.
+3. Run `node scripts/release/check-version.mjs`. It fails if the three fields or the newest changelog entry differ. CI runs the same check through `npm test`.
+4. Make sure CI is green on `main`.
 
 ## 2. Create a GitHub release
 
