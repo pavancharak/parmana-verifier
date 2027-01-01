@@ -1,5 +1,9 @@
 # Changelog
 
+## [6.0.10]
+
+- Version aligned with the 6.0.10 SDK release. No change to verification behaviour.
+
 ## [6.0.9]
 
 - Version aligned with the 6.0.9 SDK release. No change to verification behaviour.
