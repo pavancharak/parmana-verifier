@@ -35,7 +35,7 @@ The trust file in the test vectors is not signed, so the command passes `--unsig
 You should see:
 
 ```json
-{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null},"trustSigned":false,"correspondence":{"status":"not_checked","executions":[]}}
+{"valid":true,"errors":[],"checks":{"trustRecordHash":true,"signatures":true,"authorization":null,"approvals":null,"sourceAnswers":null},"correspondence":{"status":"not_checked","executions":[]},"trustSigned":false}
 ```
 
 The exit code is `0`. This sample is a trimmed test record that doesn't include the approval it was made under. So there is nothing to compare, and the correspondence check (see [Does it match the approval?](#does-it-match-the-approval)) reports `not_checked`. That is not a mismatch. A full record from Parmana includes the approval, and the check runs.
@@ -46,7 +46,7 @@ A changed record is rejected:
 node bin/parmana-verify.mjs test/vectors/parmana-core-generated/v3-hybrid-record-tampered.json test/vectors/parmana-core-generated/trust-v3-hybrid.json --unsigned-trust
 ```
 
-The exit code is `1`, and the output lists the failed checks. The test vectors are labelled test material. See [test/vectors/README.md](test/vectors/README.md). For real records, use keys you have checked yourself. See [Checking a key before you trust it](#checking-a-key-before-you-trust-it).
+The exit code is `1`, and the output lists the failed checks. On 2 January 2027, on Linux, both commands above gave these exit codes. The test vectors are labelled test material. See [test/vectors/README.md](test/vectors/README.md). For real records, use keys you have checked yourself. See [Checking a key before you trust it](#checking-a-key-before-you-trust-it).
 
 On Windows PowerShell, run the same two commands with Windows paths:
 
@@ -277,7 +277,7 @@ Each report is listed once, here. Start with the question you have.
 
 **Releases**
 
-- **Current version:** `@parmana/verifier` 6.0.0 on npm (published 4 December 2026) and `parmana-verifier` 6.0.0 on PyPI. The previous release, 5.0.0, was published 21 November 2026.
+- **Current version:** `@parmana/verifier` 6.0.10 on npm (published 1 January 2027). Earlier: 6.0.0 on 4 December 2026 and 5.0.0 on 21 November 2026. The Python package in the repository is at 6.0.10.
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md) lists every change to the record formats and the command-line tool.
 - **Release process:** [RELEASING.md](RELEASING.md) describes how a release is built, checked and published.
 
@@ -295,7 +295,7 @@ New posts come out regularly, so check the blog for updates.
 
 ## Status
 
-The current release is version 6.0.0, published 4 December 2026 on npm and PyPI. Each change to the record formats or the command-line tool is listed in [CHANGELOG.md](CHANGELOG.md). Changes after 6.0.0 are under `[Unreleased]` there, including the check of an embedded execution authorization (D29), which 6.0.0 does not have.
+The current release is version 6.0.10, published 1 January 2027 on npm. The Python package in `python/pyproject.toml` is also at 6.0.10. Each change to the record formats or the command-line tool is listed in [CHANGELOG.md](CHANGELOG.md). Changes after 6.0.10 are under `[Unreleased]` there, which is empty at present. The check of an embedded execution authorization (D29) is in 6.0.6 and later.
 
 On 29 October 2026, on Node 24.22.1 and Windows PowerShell, the two quick-start commands above gave the output shown, with exit codes `0` and `1`. The release process builds the packages, records their fingerprints, and attaches build provenance. See [RELEASING.md](RELEASING.md) for the steps.
 
